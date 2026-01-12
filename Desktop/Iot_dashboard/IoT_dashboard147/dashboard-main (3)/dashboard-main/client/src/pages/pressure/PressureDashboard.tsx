@@ -429,12 +429,28 @@ const PressureDashboard: React.FC = () => {
     error: pressureError,
     refetch,
   } = useQuery<PressureData[]>({
-    queryKey: ["/api/pressure", selectedRegion],
+    queryKey: ["/api/pressure", selectedRegion, fullyCompletedFilter, schemeStatusFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
 
       if (selectedRegion && selectedRegion !== "all") {
         params.append("region", selectedRegion);
+      }
+
+      if (fullyCompletedFilter && fullyCompletedFilter !== "all") {
+        params.append("fullyCompleted", fullyCompletedFilter);
+      }
+
+      if (schemeStatusFilter && schemeStatusFilter !== "all") {
+        let backendFilter = schemeStatusFilter;
+        if (schemeStatusFilter === "Fully Completed") backendFilter = "fully_completed";
+        else if (schemeStatusFilter === "In Progress") backendFilter = "in_progress";
+        else if (schemeStatusFilter === "Commissioned") backendFilter = "commissioned";
+        else if (schemeStatusFilter === "Partially Commissioned") backendFilter = "partially_commissioned";
+        else if (schemeStatusFilter === "Connected") backendFilter = "connected";
+        else if (schemeStatusFilter === "Not-Connected") backendFilter = "not_connected";
+        
+        params.append("filterType", backendFilter);
       }
 
       // Note: we're not applying currentFilter here anymore
@@ -461,12 +477,28 @@ const PressureDashboard: React.FC = () => {
   // Fetch dashboard stats
   const { data: dashboardStats, isLoading: isLoadingStats } =
     useQuery<PressureDashboardStats>({
-      queryKey: ["/api/pressure/dashboard-stats", selectedRegion],
+      queryKey: ["/api/pressure/dashboard-stats", selectedRegion, fullyCompletedFilter, schemeStatusFilter],
       queryFn: async () => {
         const params = new URLSearchParams();
 
         if (selectedRegion && selectedRegion !== "all") {
           params.append("region", selectedRegion);
+        }
+
+        if (fullyCompletedFilter && fullyCompletedFilter !== "all") {
+          params.append("fullyCompleted", fullyCompletedFilter);
+        }
+
+        if (schemeStatusFilter && schemeStatusFilter !== "all") {
+          let backendFilter = schemeStatusFilter;
+          if (schemeStatusFilter === "Fully Completed") backendFilter = "fully_completed";
+          else if (schemeStatusFilter === "In Progress") backendFilter = "in_progress";
+          else if (schemeStatusFilter === "Commissioned") backendFilter = "commissioned";
+          else if (schemeStatusFilter === "Partially Commissioned") backendFilter = "partially_commissioned";
+          else if (schemeStatusFilter === "Connected") backendFilter = "connected";
+          else if (schemeStatusFilter === "Not-Connected") backendFilter = "not_connected";
+          
+          params.append("filterType", backendFilter);
         }
 
         const queryString = params.toString();
@@ -517,12 +549,28 @@ const PressureDashboard: React.FC = () => {
       pressure_connected: string | null;
     }>;
   }>({
-    queryKey: ["/api/pressure/no-water-sensors", selectedRegion],
+    queryKey: ["/api/pressure/no-water-sensors", selectedRegion, fullyCompletedFilter, schemeStatusFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
 
       if (selectedRegion && selectedRegion !== "all") {
         params.append("region", selectedRegion);
+      }
+
+      if (fullyCompletedFilter && fullyCompletedFilter !== "all") {
+        params.append("fullyCompleted", fullyCompletedFilter);
+      }
+
+      if (schemeStatusFilter && schemeStatusFilter !== "all") {
+        let backendFilter = schemeStatusFilter;
+        if (schemeStatusFilter === "Fully Completed") backendFilter = "fully_completed";
+        else if (schemeStatusFilter === "In Progress") backendFilter = "in_progress";
+        else if (schemeStatusFilter === "Commissioned") backendFilter = "commissioned";
+        else if (schemeStatusFilter === "Partially Commissioned") backendFilter = "partially_commissioned";
+        else if (schemeStatusFilter === "Connected") backendFilter = "connected";
+        else if (schemeStatusFilter === "Not-Connected") backendFilter = "not_connected";
+        
+        params.append("filterType", backendFilter);
       }
 
       const queryString = params.toString();
@@ -559,12 +607,28 @@ const PressureDashboard: React.FC = () => {
       pressure_connected: string | null;
     }>;
   }>({
-    queryKey: ["/api/pressure/with-water-sensors", selectedRegion],
+    queryKey: ["/api/pressure/with-water-sensors", selectedRegion, fullyCompletedFilter, schemeStatusFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
 
       if (selectedRegion && selectedRegion !== "all") {
         params.append("region", selectedRegion);
+      }
+
+      if (fullyCompletedFilter && fullyCompletedFilter !== "all") {
+        params.append("fullyCompleted", fullyCompletedFilter);
+      }
+
+      if (schemeStatusFilter && schemeStatusFilter !== "all") {
+        let backendFilter = schemeStatusFilter;
+        if (schemeStatusFilter === "Fully Completed") backendFilter = "fully_completed";
+        else if (schemeStatusFilter === "In Progress") backendFilter = "in_progress";
+        else if (schemeStatusFilter === "Commissioned") backendFilter = "commissioned";
+        else if (schemeStatusFilter === "Partially Commissioned") backendFilter = "partially_commissioned";
+        else if (schemeStatusFilter === "Connected") backendFilter = "connected";
+        else if (schemeStatusFilter === "Not-Connected") backendFilter = "not_connected";
+        
+        params.append("filterType", backendFilter);
       }
 
       const queryString = params.toString();

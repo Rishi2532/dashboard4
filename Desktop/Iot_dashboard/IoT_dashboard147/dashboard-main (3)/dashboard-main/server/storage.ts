@@ -62,7 +62,7 @@ import {
   type InsertMqttTopicConfiguration,
 } from "@shared/schema";
 import { getDB, initializeDatabase } from "./db";
-import { eq, sql, and, ilike } from "drizzle-orm";
+import { eq, sql, and, ilike, inArray } from "drizzle-orm";
 import { parse } from "csv-parse";
 import { v4 as uuidv4 } from "uuid";
 
@@ -104,6 +104,7 @@ export interface ChlorineDataFilter {
 }
 
 export interface PressureDataFilter {
+  schemeIds?: string[];
   region?: string;
   minPressure?: number;
   maxPressure?: number;
@@ -440,7 +441,7 @@ export interface IStorage {
   }>;
 
   // Pressure Dashboard operations
-  getPressureDashboardStats(regionName?: string): Promise<{
+  getPressureDashboardStats(regionName?: string, schemeIds?: string[]): Promise<{
     totalSensors: number;
     belowRangeSensors: number;
     optimalRangeSensors: number;
@@ -4456,11 +4457,19 @@ export class PostgresStorage implements IStorage {
     }
   }
 
-  async getVillageWeeklyStats(dateStrings: string[]): Promise<any[]> {
+  async getVillageWeeklyStats(dateStrings: string[], fullyCompleted: boolean = false): Promise<any[]> {
     await this.initialized;
     const db = await this.ensureInitialized();
 
     try {
+      const completionFilter = fullyCompleted 
+        ? sql`AND EXISTS (
+            SELECT 1 FROM scheme_status ss 
+            WHERE ss.scheme_id = water_scheme_data_history.scheme_id 
+            AND LOWER(ss.fully_completion_scheme_status) IN ('completed', 'fully completed', 'fully-completed')
+          )`
+        : sql``;
+
       const query = sql`
         WITH village_averages AS (
           SELECT 
@@ -4468,15 +4477,16 @@ export class PostgresStorage implements IStorage {
             scheme_id,
             village_name,
             block,
-            AVG(NULLIF(lpcd_value, 'NaN')::numeric) as avg_lpcd
+            SUM(COALESCE(NULLIF(lpcd_value, 'NaN')::numeric, 0)) / 7.0 as avg_lpcd
           FROM water_scheme_data_history
           WHERE data_date IN (${sql.join(dateStrings.map(d => sql`${d}`), sql`, `)})
+          ${completionFilter}
           GROUP BY region, scheme_id, village_name, block
         )
         SELECT 
           region,
-          COUNT(CASE WHEN avg_lpcd > 55 THEN 1 END)::integer as above_55,
-          COUNT(CASE WHEN avg_lpcd <= 55 AND avg_lpcd > 0 THEN 1 END)::integer as below_55,
+          COUNT(CASE WHEN avg_lpcd >= 55 THEN 1 END)::integer as above_55,
+          COUNT(CASE WHEN avg_lpcd < 55 AND avg_lpcd > 0 THEN 1 END)::integer as below_55,
           COUNT(CASE WHEN avg_lpcd = 0 OR avg_lpcd IS NULL THEN 1 END)::integer as no_water
         FROM village_averages
         GROUP BY region;
@@ -4490,26 +4500,35 @@ export class PostgresStorage implements IStorage {
     }
   }
 
-  async getSchemeWeeklyStats(dateStrings: string[]): Promise<any[]> {
+  async getSchemeWeeklyStats(dateStrings: string[], fullyCompleted: boolean = false): Promise<any[]> {
     await this.initialized;
     const db = await this.ensureInitialized();
 
     try {
+      const completionFilter = fullyCompleted 
+        ? sql`AND EXISTS (
+            SELECT 1 FROM scheme_status ss 
+            WHERE ss.scheme_id = scheme_lpcd_data_history.scheme_id 
+            AND LOWER(ss.fully_completion_scheme_status) IN ('completed', 'fully completed', 'fully-completed')
+          )`
+        : sql``;
+
       const query = sql`
         WITH scheme_averages AS (
           SELECT 
             region,
             scheme_id,
             block,
-            AVG(NULLIF(lpcd_value, 'NaN')::numeric) as avg_lpcd
+            SUM(COALESCE(NULLIF(lpcd_value, 'NaN')::numeric, 0)) / 7.0 as avg_lpcd
           FROM scheme_lpcd_data_history
           WHERE data_date IN (${sql.join(dateStrings.map(d => sql`${d}`), sql`, `)})
+          ${completionFilter}
           GROUP BY region, scheme_id, block
         )
         SELECT 
           region,
-          COUNT(CASE WHEN avg_lpcd > 55 THEN 1 END)::integer as above_55,
-          COUNT(CASE WHEN avg_lpcd <= 55 AND avg_lpcd > 0 THEN 1 END)::integer as below_55,
+          COUNT(CASE WHEN avg_lpcd >= 55 THEN 1 END)::integer as above_55,
+          COUNT(CASE WHEN avg_lpcd < 55 AND avg_lpcd > 0 THEN 1 END)::integer as below_55,
           COUNT(CASE WHEN avg_lpcd = 0 OR avg_lpcd IS NULL THEN 1 END)::integer as no_water
         FROM scheme_averages
         GROUP BY region;
@@ -5350,6 +5369,16 @@ export class PostgresStorage implements IStorage {
 
       // Apply filters if provided
       if (filter) {
+        // Handle scheme IDs filter
+        if (filter.schemeIds) {
+          if (filter.schemeIds.length === 1 && filter.schemeIds[0] === 'NO_MATCHES') {
+            // Return empty result if filter matches nothing
+            return [];
+          } else if (filter.schemeIds.length > 0) {
+            query = query.where(inArray(pressureData.scheme_id, filter.schemeIds));
+          }
+        }
+
         if (filter.region && filter.region !== "all") {
           query = query.where(eq(pressureData.region, filter.region));
         }
@@ -5590,7 +5619,7 @@ export class PostgresStorage implements IStorage {
   }
 
   // Dashboard statistics for pressure data
-  async getPressureDashboardStats(regionName?: string): Promise<{
+  async getPressureDashboardStats(regionName?: string, schemeIds?: string[]): Promise<{
     totalSensors: number;
     belowRangeSensors: number;
     optimalRangeSensors: number;
@@ -5630,6 +5659,9 @@ export class PostgresStorage implements IStorage {
             regionCondition
               ? eq(pressureData.region, regionCondition)
               : undefined,
+            schemeIds && schemeIds.length > 0
+              ? inArray(pressureData.scheme_id, schemeIds)
+              : undefined,
             sql`${waterSchemeData.water_value_day7} > 0`,
           ),
         );
@@ -5655,6 +5687,9 @@ export class PostgresStorage implements IStorage {
           and(
             regionCondition
               ? eq(pressureData.region, regionCondition)
+              : undefined,
+            schemeIds && schemeIds.length > 0
+              ? inArray(pressureData.scheme_id, schemeIds)
               : undefined,
             sql`${pressureData.pressure_value_7} < 0.2 AND ${pressureData.pressure_value_7} >= 0`,
             sql`${waterSchemeData.water_value_day7} > 0`,
@@ -5683,6 +5718,9 @@ export class PostgresStorage implements IStorage {
             regionCondition
               ? eq(pressureData.region, regionCondition)
               : undefined,
+            schemeIds && schemeIds.length > 0
+              ? inArray(pressureData.scheme_id, schemeIds)
+              : undefined,
             sql`${pressureData.pressure_value_7} >= 0.2 AND ${pressureData.pressure_value_7} <= 0.7`,
             sql`${waterSchemeData.water_value_day7} > 0`,
           ),
@@ -5710,6 +5748,9 @@ export class PostgresStorage implements IStorage {
             regionCondition
               ? eq(pressureData.region, regionCondition)
               : undefined,
+            schemeIds && schemeIds.length > 0
+              ? inArray(pressureData.scheme_id, schemeIds)
+              : undefined,
             sql`${pressureData.pressure_value_7} > 0.7`,
             sql`${waterSchemeData.water_value_day7} > 0`,
           ),
@@ -5736,6 +5777,9 @@ export class PostgresStorage implements IStorage {
           and(
             regionCondition
               ? eq(pressureData.region, regionCondition)
+              : undefined,
+            schemeIds && schemeIds.length > 0
+              ? inArray(pressureData.scheme_id, schemeIds)
               : undefined,
             sql`${pressureData.pressure_value_1} = 0 AND 
                 ${pressureData.pressure_value_2} = 0 AND 

@@ -57,6 +57,13 @@ import {
   Cell,
   LabelList,
 } from "recharts";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface RegionalChlorineStats {
   region: string;
@@ -247,6 +254,7 @@ interface ClickedComparisonCell {
   region: string;
   label: string;
   isLpcd: boolean;
+  dates?: string[];
 }
 
 interface LPCDRegionalStats {
@@ -344,6 +352,13 @@ interface ClickedSchemeDivisionCell {
   label: string;
 }
 
+interface ClickedSchemeComparisonCell {
+  category: string;
+  region: string;
+  label: string;
+  dates?: string[]; // Enable passing dates for weekly averages
+}
+
 interface ComparisonDetailItem {
   region: string;
   circle: string;
@@ -425,10 +440,10 @@ const DetailedChlorinePage = () => {
   const [clickedSchemeDayWiseCell, setClickedSchemeDayWiseCell] =
     useState<{ metric: string; days: number; region: string; label: string } | null>(null);
   const [clickedSchemeComparisonCell, setClickedSchemeComparisonCell] =
-    useState<{ category: string; region: string; label: string } | null>(null);
+    useState<ClickedSchemeComparisonCell | null>(null);
 
-  // Fully Completed Filter
-  const [fullyCompletedFilter, setFullyCompletedFilter] = useState<string>("all");
+  // Scheme Filter
+  const [schemeFilter, setSchemeFilter] = useState<string>("all");
 
   const formatDate = (dateStr: string | null) => {
     if (!dateStr) return "N/A";
@@ -463,11 +478,11 @@ const DetailedChlorinePage = () => {
     error,
     refetch,
   } = useQuery<RegionalChlorineStats[]>({
-    queryKey: ["/api/chlorine/regional-stats", fullyCompletedFilter],
+    queryKey: ["/api/chlorine/regional-stats", schemeFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
-      if (fullyCompletedFilter === "Fully Completed") {
-        params.append("fullyCompleted", "true");
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
       const queryString = params.toString();
       const url = `/api/chlorine/regional-stats${queryString ? `?${queryString}` : ""}`;
@@ -477,9 +492,9 @@ const DetailedChlorinePage = () => {
     },
   });
 
-  // Filter stats based on fully completed filter
+  // Filter stats based on scheme filter
   const filteredRegionalStats = useMemo(() => {
-    if (fullyCompletedFilter === "all" || !schemeStatusData.length) {
+    if (schemeFilter === "all" || !schemeStatusData.length) {
       return regionalStats;
     }
 
@@ -500,7 +515,7 @@ const DetailedChlorinePage = () => {
     // This would need API support for filtering by scheme list
     // For now, we'll filter on display by counting only fully completed schemes
     return regionalStats;
-  }, [regionalStats, fullyCompletedFilter, schemeStatusData]);
+  }, [regionalStats, schemeFilter, schemeStatusData]);
 
   const { data: sensorDetails, isLoading: isLoadingDetails } = useQuery<{
     data: SensorDetail[];
@@ -510,7 +525,7 @@ const DetailedChlorinePage = () => {
       "/api/chlorine/details",
       clickedCell?.statisticType,
       clickedCell?.region,
-      fullyCompletedFilter,
+      schemeFilter,
     ],
     enabled: !!clickedCell,
     queryFn: async () => {
@@ -519,8 +534,8 @@ const DetailedChlorinePage = () => {
         params.append("region", clickedCell.region);
       }
 
-      if (fullyCompletedFilter === "Fully Completed") {
-        params.append("fullyCompleted", "true");
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
 
       const response = await fetch(
@@ -537,7 +552,7 @@ const DetailedChlorinePage = () => {
     data: DayWiseBreakdown[];
     region: string;
   }>({
-    queryKey: ["/api/chlorine/day-wise-breakdown", dayWiseRegion, fullyCompletedFilter],
+    queryKey: ["/api/chlorine/day-wise-breakdown", dayWiseRegion, schemeFilter],
     enabled: !!dayWiseRegion,
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -545,8 +560,8 @@ const DetailedChlorinePage = () => {
         params.append("region", dayWiseRegion);
       }
 
-      if (fullyCompletedFilter === "Fully Completed") {
-        params.append("fullyCompleted", "true");
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
 
       const response = await fetch(
@@ -563,7 +578,7 @@ const DetailedChlorinePage = () => {
       success: boolean;
       data: { [region: string]: DayWiseBreakdown[] };
     }>({
-      queryKey: ["/api/chlorine/day-wise-breakdown/all-regions", regionalStats.map((stat) => stat.region).join(","), fullyCompletedFilter],
+      queryKey: ["/api/chlorine/day-wise-breakdown/all-regions", regionalStats.map((stat) => stat.region).join(","), schemeFilter],
       enabled: regionalStats.length > 0,
       queryFn: async () => {
         const regions = regionalStats.map((stat) => stat.region);
@@ -573,8 +588,8 @@ const DetailedChlorinePage = () => {
           regions.map(async (region) => {
             const params = new URLSearchParams();
             params.append("region", encodeURIComponent(region));
-            if (fullyCompletedFilter === "Fully Completed") {
-              params.append("fullyCompleted", "true");
+            if (schemeFilter !== 'all') {
+              params.append("filterType", schemeFilter);
             }
             const response = await fetch(
               `/api/chlorine/day-wise-breakdown?${params.toString()}`,
@@ -625,6 +640,9 @@ const DetailedChlorinePage = () => {
       const params = new URLSearchParams();
       if (clickedRegionComparisonCell?.region) {
         params.append("region", clickedRegionComparisonCell.region);
+      }
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
 
       const response = await fetch(
@@ -689,14 +707,14 @@ const DetailedChlorinePage = () => {
     data: LpcdDayWiseBreakdown[];
     region: string;
   }>({
-    queryKey: ["/api/chlorine/lpcd/day-wise-breakdown", lpcdDayWiseRegion, fullyCompletedFilter],
+    queryKey: ["/api/chlorine/lpcd/day-wise-breakdown", lpcdDayWiseRegion, schemeFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (lpcdDayWiseRegion && lpcdDayWiseRegion !== "All Regions") {
         params.append("region", lpcdDayWiseRegion);
       }
-      if (fullyCompletedFilter === "Fully Completed") {
-        params.append("fullyCompleted", "true");
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
       const response = await fetch(
         `/api/chlorine/lpcd/day-wise-breakdown?${params.toString()}`,
@@ -714,16 +732,16 @@ const DetailedChlorinePage = () => {
     success: boolean;
     data: { [region: string]: LpcdDayWiseBreakdown[] };
   }>({
-    queryKey: [
+      queryKey: [
       "/api/chlorine/lpcd/day-wise-breakdown/all-regions",
       regionalStats.map((stat) => stat.region).join(","),
-      fullyCompletedFilter,
+      schemeFilter,
     ],
     enabled: regionalStats.length > 0,
     queryFn: async () => {
       const params = new URLSearchParams();
-      if (fullyCompletedFilter === "Fully Completed") {
-        params.append("fullyCompleted", "true");
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
       const queryString = params.toString();
       const url = `/api/chlorine/lpcd/day-wise-breakdown/all-regions${queryString ? `?${queryString}` : ""}`;
@@ -747,7 +765,7 @@ const DetailedChlorinePage = () => {
         clickedLpcdDayWiseCell?.metric,
         clickedLpcdDayWiseCell?.days,
         lpcdDayWiseRegion,
-        fullyCompletedFilter,
+        schemeFilter,
       ],
       enabled: !!clickedLpcdDayWiseCell,
       queryFn: async () => {
@@ -755,8 +773,8 @@ const DetailedChlorinePage = () => {
         if (lpcdDayWiseRegion && lpcdDayWiseRegion !== "All Regions") {
           params.append("region", lpcdDayWiseRegion);
         }
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+            params.append("filterType", schemeFilter);
         }
         const response = await fetch(
           `/api/chlorine/lpcd/day-wise-villages/${clickedLpcdDayWiseCell?.metric}/${clickedLpcdDayWiseCell?.days}?${params.toString()}`,
@@ -780,7 +798,7 @@ const DetailedChlorinePage = () => {
       clickedLpcdRegionComparisonCell?.category,
       clickedLpcdRegionComparisonCell?.day,
       clickedLpcdRegionComparisonCell?.region,
-      fullyCompletedFilter,
+      schemeFilter,
     ],
     enabled: !!clickedLpcdRegionComparisonCell,
     queryFn: async () => {
@@ -788,8 +806,8 @@ const DetailedChlorinePage = () => {
       if (clickedLpcdRegionComparisonCell?.region) {
         params.append("region", clickedLpcdRegionComparisonCell.region);
       }
-      if (fullyCompletedFilter === "Fully Completed") {
-        params.append("fullyCompleted", "true");
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
       const response = await fetch(
         `/api/chlorine/lpcd/day-wise-villages/${clickedLpcdRegionComparisonCell?.category}/${clickedLpcdRegionComparisonCell?.day}?${params.toString()}`,
@@ -811,7 +829,7 @@ const DetailedChlorinePage = () => {
         clickedDayWiseCell?.metric,
         clickedDayWiseCell?.days,
         dayWiseRegion,
-        fullyCompletedFilter,
+        schemeFilter,
       ],
       enabled: !!clickedDayWiseCell,
       queryFn: async () => {
@@ -819,8 +837,8 @@ const DetailedChlorinePage = () => {
         if (dayWiseRegion && dayWiseRegion !== "All Regions") {
           params.append("region", dayWiseRegion);
         }
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+            params.append("filterType", schemeFilter);
         }
 
         const response = await fetch(
@@ -841,15 +859,15 @@ const DetailedChlorinePage = () => {
       queryKey: [
         "/api/category-data/division-wise-summary",
         divisionWiseRegion,
-        fullyCompletedFilter,
+        schemeFilter,
       ],
       queryFn: async () => {
         const params = new URLSearchParams();
         if (divisionWiseRegion && divisionWiseRegion !== "All Regions") {
           params.append("region", divisionWiseRegion);
         }
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+            params.append("filterType", schemeFilter);
         }
 
         const response = await fetch(
@@ -873,7 +891,7 @@ const DetailedChlorinePage = () => {
         clickedDivisionCell?.division,
         clickedDivisionCell?.region,
         clickedDivisionCell?.metric,
-        fullyCompletedFilter,
+        schemeFilter,
       ],
       enabled: !!clickedDivisionCell,
       queryFn: async () => {
@@ -886,8 +904,8 @@ const DetailedChlorinePage = () => {
           params.append("region", clickedDivisionCell.region);
         }
         params.append("metric", clickedDivisionCell!.metric);
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+          params.append("filterType", schemeFilter);
         }
 
         const response = await fetch(
@@ -907,15 +925,15 @@ const DetailedChlorinePage = () => {
     data: ChlorineDivisionSummary[];
     region: string;
   }>({
-    queryKey: ["/api/chlorine/division-wise-summary", divisionWiseRegion, fullyCompletedFilter],
+    queryKey: ["/api/chlorine/division-wise-summary", divisionWiseRegion, schemeFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (divisionWiseRegion && divisionWiseRegion !== "All Regions") {
         params.append("region", divisionWiseRegion);
       }
 
-      if (fullyCompletedFilter === "Fully Completed") {
-        params.append("fullyCompleted", "true");
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
 
       const response = await fetch(
@@ -941,7 +959,7 @@ const DetailedChlorinePage = () => {
       clickedChlorineDivisionCell?.division,
       clickedChlorineDivisionCell?.region,
       clickedChlorineDivisionCell?.metric,
-      fullyCompletedFilter,
+      schemeFilter,
     ],
     enabled: !!clickedChlorineDivisionCell,
     queryFn: async () => {
@@ -954,8 +972,8 @@ const DetailedChlorinePage = () => {
         params.append("region", clickedChlorineDivisionCell.region);
       }
       params.append("metric", clickedChlorineDivisionCell!.metric);
-      if (fullyCompletedFilter === "Fully Completed") {
-        params.append("fullyCompleted", "true");
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
 
       const response = await fetch(
@@ -973,11 +991,11 @@ const DetailedChlorinePage = () => {
       success: boolean;
       data: RegionComparisonData[];
     }>({
-      queryKey: ["/api/chlorine/overall-region-comparison", fullyCompletedFilter],
+      queryKey: ["/api/chlorine/overall-region-comparison", schemeFilter],
       queryFn: async () => {
         const params = new URLSearchParams();
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+          params.append("filterType", schemeFilter);
         }
         const queryString = params.toString();
         const url = `/api/chlorine/overall-region-comparison${queryString ? `?${queryString}` : ""}`;
@@ -998,7 +1016,8 @@ const DetailedChlorinePage = () => {
         "/api/chlorine/overall-region-comparison/details",
         clickedComparisonCell?.category,
         clickedComparisonCell?.region,
-        fullyCompletedFilter,
+        clickedComparisonCell?.dates,
+        schemeFilter,
       ],
       enabled: !!clickedComparisonCell,
       queryFn: async () => {
@@ -1006,8 +1025,11 @@ const DetailedChlorinePage = () => {
         if (clickedComparisonCell?.region) {
           params.append("region", clickedComparisonCell.region);
         }
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (clickedComparisonCell?.dates) {
+          params.append("dates", clickedComparisonCell.dates.join(","));
+        }
+        if (schemeFilter !== 'all') {
+          params.append("filterType", schemeFilter);
         }
 
         const response = await fetch(
@@ -1024,11 +1046,11 @@ const DetailedChlorinePage = () => {
       success: boolean;
       data: LPCDRegionalStats[];
     }>({
-      queryKey: ["/api/chlorine/lpcd/regional-stats", fullyCompletedFilter],
+      queryKey: ["/api/chlorine/lpcd/regional-stats", schemeFilter],
       queryFn: async () => {
         const params = new URLSearchParams();
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+          params.append("filterType", schemeFilter);
         }
         const queryString = params.toString();
         const url = `/api/chlorine/lpcd/regional-stats${queryString ? `?${queryString}` : ""}`;
@@ -1050,7 +1072,7 @@ const DetailedChlorinePage = () => {
       "/api/chlorine/lpcd/details",
       clickedLPCDCell?.statisticType,
       clickedLPCDCell?.region,
-      fullyCompletedFilter,
+      schemeFilter,
     ],
     enabled: !!clickedLPCDCell,
     queryFn: async () => {
@@ -1058,8 +1080,8 @@ const DetailedChlorinePage = () => {
       if (clickedLPCDCell?.region && clickedLPCDCell.region !== "All Regions") {
         params.append("region", clickedLPCDCell.region);
       }
-      if (fullyCompletedFilter === "Fully Completed") {
-        params.append("fullyCompleted", "true");
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
 
       const response = await fetch(
@@ -1078,12 +1100,12 @@ const DetailedChlorinePage = () => {
       data: SchemeLPCDRegionalStats[];
       latestDate: string;
     }>({
-      queryKey: ["/api/chlorine/scheme-lpcd/regional-stats", fullyCompletedFilter],
+      queryKey: ["/api/chlorine/scheme-lpcd/regional-stats", schemeFilter],
       enabled: mainTab === "lpcd" && lpcdSubTab === "scheme",
       queryFn: async () => {
         const params = new URLSearchParams();
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+          params.append("filterType", schemeFilter);
         }
         const queryString = params.toString();
         const url = `/api/chlorine/scheme-lpcd/regional-stats${queryString ? `?${queryString}` : ""}`;
@@ -1104,7 +1126,7 @@ const DetailedChlorinePage = () => {
       "/api/chlorine/scheme-lpcd/details",
       clickedSchemeLPCDCell?.statisticType,
       clickedSchemeLPCDCell?.region,
-      fullyCompletedFilter,
+      schemeFilter,
     ],
     enabled: !!clickedSchemeLPCDCell,
     queryFn: async () => {
@@ -1112,8 +1134,8 @@ const DetailedChlorinePage = () => {
       if (clickedSchemeLPCDCell?.region && clickedSchemeLPCDCell.region !== "All Regions") {
         params.append("region", clickedSchemeLPCDCell.region);
       }
-      if (fullyCompletedFilter === "Fully Completed") {
-        params.append("fullyCompleted", "true");
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
 
       const response = await fetch(
@@ -1131,15 +1153,15 @@ const DetailedChlorinePage = () => {
       success: boolean;
       data: SchemeLPCDDivisionSummary[];
     }>({
-      queryKey: ["/api/chlorine/scheme-lpcd/division-summary", schemeLpcdDivisionWiseRegion, fullyCompletedFilter],
+      queryKey: ["/api/chlorine/scheme-lpcd/division-summary", schemeLpcdDivisionWiseRegion, schemeFilter],
       enabled: mainTab === "lpcd" && lpcdSubTab === "scheme" && categoryTab === "divisionwise",
       queryFn: async () => {
         const params = new URLSearchParams();
         if (schemeLpcdDivisionWiseRegion && schemeLpcdDivisionWiseRegion !== "All Regions") {
           params.append("region", schemeLpcdDivisionWiseRegion);
         }
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+            params.append("filterType", schemeFilter);
         }
         const response = await fetch(`/api/chlorine/scheme-lpcd/division-summary?${params.toString()}`);
         if (!response.ok) throw new Error("Failed to fetch Scheme LPCD division summary");
@@ -1159,7 +1181,7 @@ const DetailedChlorinePage = () => {
         clickedSchemeDivisionCell?.division,
         clickedSchemeDivisionCell?.metric,
         clickedSchemeDivisionCell?.region,
-        fullyCompletedFilter,
+        schemeFilter,
       ],
       enabled: !!clickedSchemeDivisionCell,
       queryFn: async () => {
@@ -1167,8 +1189,8 @@ const DetailedChlorinePage = () => {
         if (clickedSchemeDivisionCell?.region && clickedSchemeDivisionCell.region !== "All Regions") {
           params.append("region", clickedSchemeDivisionCell.region);
         }
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+          params.append("filterType", schemeFilter);
         }
         const response = await fetch(
           `/api/chlorine/scheme-lpcd/division-details/${encodeURIComponent(clickedSchemeDivisionCell?.division || '')}/${clickedSchemeDivisionCell?.metric}?${params.toString()}`,
@@ -1184,15 +1206,15 @@ const DetailedChlorinePage = () => {
       success: boolean;
       data: { days: number; below_55: number; above_55: number; no_water: number; with_water: number }[];
     }>({
-      queryKey: ["/api/chlorine/scheme-lpcd/day-wise-breakdown", schemeLpcdDayWiseRegion, fullyCompletedFilter],
+      queryKey: ["/api/chlorine/scheme-lpcd/day-wise-breakdown", schemeLpcdDayWiseRegion, schemeFilter],
       enabled: mainTab === "lpcd" && lpcdSubTab === "scheme" && categoryTab === "daywise",
       queryFn: async () => {
         const params = new URLSearchParams();
         if (schemeLpcdDayWiseRegion && schemeLpcdDayWiseRegion !== "All Regions") {
           params.append("region", schemeLpcdDayWiseRegion);
         }
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+          params.append("filterType", schemeFilter);
         }
         const response = await fetch(`/api/chlorine/scheme-lpcd/day-wise-breakdown?${params.toString()}`);
         if (!response.ok) throw new Error("Failed to fetch Scheme LPCD day-wise breakdown");
@@ -1217,10 +1239,14 @@ const DetailedChlorinePage = () => {
   }
 
   const { data: weeklyLpcdStats, isLoading: isLoadingWeekly, error: weeklyError } = useQuery<WeeklyLPCDStatsResponse>({
-    queryKey: ["/api/chlorine/weekly-lpcd/stats"],
+    queryKey: ["/api/chlorine/weekly-lpcd/stats", schemeFilter],
     queryFn: async () => {
       console.log("Fetching weekly LPCD stats...");
-      const response = await fetch("/api/chlorine/weekly-lpcd/stats");
+      const params = new URLSearchParams();
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
+      }
+      const response = await fetch(`/api/chlorine/weekly-lpcd/stats?${params.toString()}`);
       if (!response.ok) throw new Error("Failed to fetch weekly LPCD statistics");
       const data = await response.json();
       console.log("Fetched weekly LPCD stats:", data);
@@ -1243,7 +1269,7 @@ const DetailedChlorinePage = () => {
         clickedSchemeDayWiseCell?.metric,
         clickedSchemeDayWiseCell?.days,
         clickedSchemeDayWiseCell?.region,
-        fullyCompletedFilter,
+        schemeFilter,
       ],
       enabled: !!clickedSchemeDayWiseCell,
       queryFn: async () => {
@@ -1251,8 +1277,8 @@ const DetailedChlorinePage = () => {
         if (clickedSchemeDayWiseCell?.region && clickedSchemeDayWiseCell.region !== "All Regions") {
           params.append("region", clickedSchemeDayWiseCell.region);
         }
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+          params.append("filterType", schemeFilter);
         }
         const response = await fetch(
           `/api/chlorine/scheme-lpcd/day-wise-schemes/${clickedSchemeDayWiseCell?.metric}/${clickedSchemeDayWiseCell?.days}?${params.toString()}`,
@@ -1269,12 +1295,12 @@ const DetailedChlorinePage = () => {
       data: { region: string; total_schemes: number; above_55: number; below_55: number; with_water: number; no_water: number }[];
       latestDate: string;
     }>({
-      queryKey: ["/api/chlorine/scheme-lpcd/region-comparison", fullyCompletedFilter],
+      queryKey: ["/api/chlorine/scheme-lpcd/region-comparison", schemeFilter],
       enabled: mainTab === "lpcd" && lpcdSubTab === "scheme" && categoryTab === "overall-comparison",
       queryFn: async () => {
         const params = new URLSearchParams();
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+          params.append("filterType", schemeFilter);
         }
         const queryString = params.toString();
         const url = `/api/chlorine/scheme-lpcd/region-comparison${queryString ? `?${queryString}` : ""}`;
@@ -1296,12 +1322,12 @@ const DetailedChlorinePage = () => {
     success: boolean;
     data: { [region: string]: { days: number; below_55: number; above_55: number; with_water: number; no_water: number }[] };
   }>({
-    queryKey: ["/api/chlorine/scheme-lpcd/day-wise-breakdown/all-regions", fullyCompletedFilter],
+    queryKey: ["/api/chlorine/scheme-lpcd/day-wise-breakdown/all-regions", schemeFilter],
     enabled: mainTab === "lpcd" && lpcdSubTab === "scheme" && categoryTab === "daywise" && dayWiseSubTab === "region-comparison",
     queryFn: async () => {
       const params = new URLSearchParams();
-      if (fullyCompletedFilter === "Fully Completed") {
-        params.append("fullyCompleted", "true");
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
       const queryString = params.toString();
       const url = `/api/chlorine/scheme-lpcd/day-wise-breakdown/all-regions${queryString ? `?${queryString}` : ""}`;
@@ -1322,7 +1348,7 @@ const DetailedChlorinePage = () => {
         "/api/chlorine/scheme-lpcd/region-comparison-schemes",
         clickedSchemeComparisonCell?.category,
         clickedSchemeComparisonCell?.region,
-        fullyCompletedFilter,
+        schemeFilter,
       ],
       enabled: !!clickedSchemeComparisonCell,
       queryFn: async () => {
@@ -1330,8 +1356,11 @@ const DetailedChlorinePage = () => {
         if (clickedSchemeComparisonCell?.region && clickedSchemeComparisonCell.region !== "All Regions") {
           params.append("region", clickedSchemeComparisonCell.region);
         }
-        if (fullyCompletedFilter === "Fully Completed") {
-          params.append("fullyCompleted", "true");
+        if (schemeFilter !== 'all') {
+          params.append("filterType", schemeFilter);
+        }
+        if (clickedSchemeComparisonCell?.dates) {
+          params.append("dates", clickedSchemeComparisonCell.dates.join(","));
         }
         const response = await fetch(
           `/api/chlorine/scheme-lpcd/region-comparison-schemes/${clickedSchemeComparisonCell?.category}?${params.toString()}`,
@@ -1365,11 +1394,14 @@ const DetailedChlorinePage = () => {
     data: pressureRegionalStats = [],
     isLoading: isLoadingPressureRegional,
   } = useQuery<PressureRegionalStats[]>({
-    queryKey: ["/api/pressure/regional-stats", fullyCompletedFilter],
+    queryKey: ["/api/pressure/regional-stats", schemeFilter],
     enabled: mainTab === "pressure",
     queryFn: async () => {
       const params = new URLSearchParams();
-      if (fullyCompletedFilter === "Fully Completed") {
+      if (schemeFilter !== "all") {
+        params.append("filterType", schemeFilter);
+      }
+      if (schemeFilter === "fully_completed") {
         params.append("fullyCompleted", "true");
       }
       const queryString = params.toString();
@@ -1396,16 +1428,20 @@ const DetailedChlorinePage = () => {
       data: PressureDayWiseBreakdown[];
       region: string;
     }>({
-      queryKey: ["/api/pressure/day-wise-breakdown", pressureDayWiseRegion, fullyCompletedFilter],
+      queryKey: ["/api/pressure/day-wise-breakdown", pressureDayWiseRegion, schemeFilter],
       enabled: mainTab === "pressure" && !!pressureDayWiseRegion,
       queryFn: async () => {
         const params = new URLSearchParams();
         if (pressureDayWiseRegion && pressureDayWiseRegion !== "All Regions") {
           params.append("region", pressureDayWiseRegion);
         }
-        if (fullyCompletedFilter === "Fully Completed") {
+        if (schemeFilter !== "all") {
+          params.append("filterType", schemeFilter);
+        }
+        if (schemeFilter === "fully_completed") {
           params.append("fullyCompleted", "true");
         }
+        console.log('[Pressure Day-Wise Breakdown] Filter params:', { schemeFilter, params: params.toString() });
         const response = await fetch(
           `/api/pressure/day-wise-breakdown?${params.toString()}`,
         );
@@ -1426,7 +1462,7 @@ const DetailedChlorinePage = () => {
     queryKey: [
       "/api/pressure/day-wise-breakdown/all-regions",
       pressureRegionalStats.map((stat) => stat.region).join(","),
-      fullyCompletedFilter,
+      schemeFilter,
     ],
     enabled: mainTab === "pressure" && pressureRegionalStats.length > 0,
     queryFn: async () => {
@@ -1437,7 +1473,10 @@ const DetailedChlorinePage = () => {
         regions.map(async (region) => {
           const params = new URLSearchParams();
           params.append("region", encodeURIComponent(region));
-          if (fullyCompletedFilter === "Fully Completed") {
+          if (schemeFilter !== "all") {
+            params.append("filterType", schemeFilter);
+          }
+          if (schemeFilter === "fully_completed") {
             params.append("fullyCompleted", "true");
           }
           const response = await fetch(
@@ -1484,7 +1523,7 @@ const DetailedChlorinePage = () => {
       clickedPressureRegionComparisonCell?.category,
       clickedPressureRegionComparisonCell?.day,
       clickedPressureRegionComparisonCell?.region,
-      fullyCompletedFilter,
+      schemeFilter,
     ],
     enabled: !!clickedPressureRegionComparisonCell,
     queryFn: async () => {
@@ -1492,7 +1531,10 @@ const DetailedChlorinePage = () => {
       if (clickedPressureRegionComparisonCell?.region) {
         params.append("region", clickedPressureRegionComparisonCell.region);
       }
-      if (fullyCompletedFilter === "Fully Completed") {
+      if (schemeFilter !== "all") {
+        params.append("filterType", schemeFilter);
+      }
+      if (schemeFilter === "fully_completed") {
         params.append("fullyCompleted", "true");
       }
 
@@ -1524,7 +1566,7 @@ const DetailedChlorinePage = () => {
       queryKey: [
         "/api/pressure/division-wise-summary",
         pressureDivisionWiseRegion,
-        fullyCompletedFilter,
+        schemeFilter,
       ],
       enabled: mainTab === "pressure",
       queryFn: async () => {
@@ -1535,9 +1577,13 @@ const DetailedChlorinePage = () => {
         ) {
           params.append("region", pressureDivisionWiseRegion);
         }
-        if (fullyCompletedFilter === "Fully Completed") {
+        if (schemeFilter !== "all") {
+          params.append("filterType", schemeFilter);
+        }
+        if (schemeFilter === "fully_completed") {
           params.append("fullyCompleted", "true");
         }
+        console.log('[Pressure Division Summary] Filter params:', { schemeFilter, params: params.toString() });
         const response = await fetch(
           `/api/pressure/division-wise-summary?${params.toString()}`,
         );
@@ -1566,11 +1612,14 @@ const DetailedChlorinePage = () => {
     success: boolean;
     data: PressureOverallComparison[];
   }>({
-    queryKey: ["/api/pressure/overall-region-comparison", fullyCompletedFilter],
+    queryKey: ["/api/pressure/overall-region-comparison", schemeFilter],
     enabled: mainTab === "pressure",
     queryFn: async () => {
       const params = new URLSearchParams();
-      if (fullyCompletedFilter === "Fully Completed") {
+      if (schemeFilter !== "all") {
+        params.append("filterType", schemeFilter);
+      }
+      if (schemeFilter === "fully_completed") {
         params.append("fullyCompleted", "true");
       }
       const queryString = params.toString();
@@ -1592,7 +1641,7 @@ const DetailedChlorinePage = () => {
         "/api/pressure/details",
         clickedPressureCell?.statisticType,
         clickedPressureCell?.region,
-        fullyCompletedFilter,
+        schemeFilter,
       ],
       enabled: !!clickedPressureCell,
       queryFn: async () => {
@@ -1603,7 +1652,10 @@ const DetailedChlorinePage = () => {
         ) {
           params.append("region", clickedPressureCell.region);
         }
-        if (fullyCompletedFilter === "Fully Completed") {
+        if (schemeFilter !== "all") {
+          params.append("filterType", schemeFilter);
+        }
+        if (schemeFilter === "fully_completed") {
           params.append("fullyCompleted", "true");
         }
         const response = await fetch(
@@ -1630,7 +1682,7 @@ const DetailedChlorinePage = () => {
       "/api/pressure/overall-region-comparison/details",
       clickedPressureComparisonCell?.category,
       clickedPressureComparisonCell?.region,
-      fullyCompletedFilter,
+      schemeFilter,
     ],
     enabled: !!clickedPressureComparisonCell,
     queryFn: async () => {
@@ -1638,7 +1690,10 @@ const DetailedChlorinePage = () => {
       if (clickedPressureComparisonCell?.region) {
         params.append("region", clickedPressureComparisonCell.region);
       }
-      if (fullyCompletedFilter === "Fully Completed") {
+      if (schemeFilter !== "all") {
+        params.append("filterType", schemeFilter);
+      }
+      if (schemeFilter === "fully_completed") {
         params.append("fullyCompleted", "true");
       }
       const response = await fetch(
@@ -1667,7 +1722,7 @@ const DetailedChlorinePage = () => {
       clickedPressureDivisionCell?.division,
       clickedPressureDivisionCell?.metric,
       pressureDivisionWiseRegion,
-      fullyCompletedFilter,
+      schemeFilter,
     ],
     enabled: !!clickedPressureDivisionCell,
     queryFn: async () => {
@@ -1680,7 +1735,10 @@ const DetailedChlorinePage = () => {
       ) {
         params.append("region", pressureDivisionWiseRegion);
       }
-      if (fullyCompletedFilter === "Fully Completed") {
+      if (schemeFilter !== "all") {
+        params.append("filterType", schemeFilter);
+      }
+      if (schemeFilter === "fully_completed") {
         params.append("fullyCompleted", "true");
       }
       const response = await fetch(
@@ -1709,7 +1767,7 @@ const DetailedChlorinePage = () => {
       clickedPressureDayWiseCell?.metric,
       clickedPressureDayWiseCell?.days,
       pressureDayWiseRegion,
-      fullyCompletedFilter,
+      schemeFilter,
     ],
     enabled: !!clickedPressureDayWiseCell,
     queryFn: async () => {
@@ -1719,7 +1777,7 @@ const DetailedChlorinePage = () => {
       if (pressureDayWiseRegion && pressureDayWiseRegion !== "All Regions") {
         params.append("region", pressureDayWiseRegion);
       }
-      if (fullyCompletedFilter === "Fully Completed") {
+      if (schemeFilter === "fully_completed") {
         params.append("fullyCompleted", "true");
       }
       const response = await fetch(
@@ -1910,8 +1968,8 @@ const DetailedChlorinePage = () => {
     if (clickedLPCDCell.region && clickedLPCDCell.region !== "All Regions") {
       params.append("region", clickedLPCDCell.region);
     }
-    if (fullyCompletedFilter === "Fully Completed") {
-      params.append("fullyCompleted", "true");
+    if (schemeFilter !== 'all') {
+      params.append("filterType", schemeFilter);
     }
 
     const url = `/api/chlorine/lpcd/export/${clickedLPCDCell.statisticType}?${params.toString()}`;
@@ -2640,25 +2698,17 @@ const DetailedChlorinePage = () => {
             {/* Fully Completed Filter Button */}
             <div className="flex flex-wrap items-center gap-3 mb-4 bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-200 dark:border-gray-700">
               <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Filter:</span>
-              <button
-                onClick={() =>
-                  setFullyCompletedFilter(
-                    fullyCompletedFilter === "all" ? "Fully Completed" : "all"
-                  )
-                }
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                  fullyCompletedFilter === "Fully Completed"
-                    ? "bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-md"
-                    : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600 hover:bg-gray-200 dark:hover:bg-gray-600"
-                }`}
-                data-testid="button-fully-completed-filter"
-              >
-                <CheckCircle2 className="h-4 w-4 inline mr-1.5" />
-                Fully Completed
-                {fullyCompletedFilter === "Fully Completed" && (
-                  <span className="ml-2 inline-block">✓</span>
-                )}
-              </button>
+              <Select value={schemeFilter} onValueChange={setSchemeFilter}>
+                <SelectTrigger className="w-[240px] bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600">
+                  <SelectValue placeholder="Select Filter" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Schemes</SelectItem>
+                  <SelectItem value="commissioned">Commissioned (Water Supply: Yes)</SelectItem>
+                  <SelectItem value="fully_completed">Fully Completed</SelectItem>
+                  <SelectItem value="in_progress">Partial (In Progress)</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Main Tabs: LPCD (default) and Chlorine */}
@@ -4828,8 +4878,8 @@ const DetailedChlorinePage = () => {
                                   if (clickedSchemeLPCDCell.region && clickedSchemeLPCDCell.region !== "All Regions") {
                                     params.append("region", clickedSchemeLPCDCell.region);
                                   }
-                                  if (fullyCompletedFilter === "Fully Completed") {
-                                    params.append("fullyCompleted", "true");
+                                  if (schemeFilter !== 'all') {
+                                    params.append("filterType", schemeFilter);
                                   }
                                   window.open(
                                     `/api/chlorine/scheme-lpcd/details-export/${clickedSchemeLPCDCell.statisticType}?${params.toString()}`,
@@ -5726,8 +5776,8 @@ const DetailedChlorinePage = () => {
                                           if (dayWiseRegion && dayWiseRegion !== "All Regions") {
                                             params.append("region", dayWiseRegion);
                                           }
-                                          if (fullyCompletedFilter === "Fully Completed") {
-                                            params.append("fullyCompleted", "true");
+                                          if (schemeFilter !== 'all') {
+                                            params.append("filterType", schemeFilter);
                                           }
                                           const url = `/api/chlorine/day-wise-sensors-export/${clickedDayWiseCell.metric}/${clickedDayWiseCell.days}?${params.toString()}`;
                                           window.open(url, "_blank");
@@ -6742,7 +6792,7 @@ const DetailedChlorinePage = () => {
                                           if (pressureDayWiseRegion && pressureDayWiseRegion !== "All Regions") {
                                             params.append("region", pressureDayWiseRegion);
                                           }
-                                          if (fullyCompletedFilter === "Fully Completed") {
+                                          if (schemeFilter === "fully_completed") {
                                             params.append("fullyCompleted", "true");
                                           }
                                           const url = `/api/pressure/day-wise-sensors-export/${clickedPressureDayWiseCell.metric}/${clickedPressureDayWiseCell.days}?${params.toString()}`;
@@ -8796,8 +8846,8 @@ const DetailedChlorinePage = () => {
                                     : lpcdDayWiseRegion;
                                 const params = new URLSearchParams();
                                 params.append("region", region);
-                                if (fullyCompletedFilter === "Fully Completed") {
-                                  params.append("fullyCompleted", "true");
+                                if (schemeFilter !== 'all') {
+                                  params.append("filterType", schemeFilter);
                                 }
                                 window.open(
                                   `/api/chlorine/lpcd/day-wise-villages-export/${clickedLpcdDayWiseCell.metric}/${clickedLpcdDayWiseCell.days}?${params.toString()}`,
@@ -8949,8 +8999,11 @@ const DetailedChlorinePage = () => {
                                 if (schemeLpcdDayWiseRegion && schemeLpcdDayWiseRegion !== "All Regions") {
                                   params.append("region", schemeLpcdDayWiseRegion);
                                 }
+                                if (schemeFilter !== 'all') {
+                                  params.append("filterType", schemeFilter);
+                                }
                                 window.open(
-                                  `/api/chlorine/scheme-lpcd/day-wise-schemes-export/${clickedSchemeDayWiseCell.metric}/${clickedSchemeDayWiseCell.days}?${params.toString()}${fullyCompletedFilter === "Fully Completed" ? "&fullyCompleted=true" : ""}`,
+                                  `/api/chlorine/scheme-lpcd/day-wise-schemes-export/${clickedSchemeDayWiseCell.metric}/${clickedSchemeDayWiseCell.days}?${params.toString()}`,
                                   "_blank",
                                 );
                               }}
@@ -9600,8 +9653,8 @@ const DetailedChlorinePage = () => {
                                             : clickedDivisionCell.region;
                                         if (region) params.append("region", region);
                                         params.append("metric", clickedDivisionCell.metric);
-                                        if (fullyCompletedFilter === "Fully Completed") {
-                                          params.append("fullyCompleted", "true");
+                                        if (schemeFilter !== 'all') {
+                                          params.append("filterType", schemeFilter);
                                         }
                                         window.open(
                                           `/api/category-data/division-villages/export?${params.toString()}`,
@@ -10002,8 +10055,8 @@ const DetailedChlorinePage = () => {
                                     if (clickedSchemeDivisionCell.region && clickedSchemeDivisionCell.region !== "All Regions") {
                                       params.append("region", clickedSchemeDivisionCell.region);
                                     }
-                                    if (fullyCompletedFilter === "Fully Completed") {
-                                      params.append("fullyCompleted", "true");
+                                    if (schemeFilter !== 'all') {
+                                      params.append("filterType", schemeFilter);
                                     }
                                     window.open(
                                       `/api/chlorine/scheme-lpcd/division-details-export/${encodeURIComponent(clickedSchemeDivisionCell.division)}/${clickedSchemeDivisionCell.metric}?${params.toString()}`,
@@ -11023,7 +11076,7 @@ const DetailedChlorinePage = () => {
                                         <span className="text-[11px] font-extrabold">{cat.label}</span>
                                       </div>
                                     </div>
-                                    {overallComparisonData.data.map((regionData) => {
+                                      {overallComparisonData.data.map((regionData) => {
                                       const regionStat = villageStats.find(s => s.region === regionData.region);
                                       const value = regionStat ? (regionStat as any)[cat.key] : 0;
                                       
@@ -11032,9 +11085,21 @@ const DetailedChlorinePage = () => {
                                           key={`weekly-val-${cat.key}-${regionData.region}`}
                                           className="px-2 py-2.5 flex items-center justify-center border-r border-indigo-100 dark:border-indigo-900"
                                         >
-                                          <span className="font-bold text-xs text-gray-700 dark:text-gray-300">
+                                          <button
+                                            onClick={() =>
+                                              value > 0 &&
+                                              setClickedComparisonCell({
+                                                category: `weekly_${cat.key}`,
+                                                region: regionData.region,
+                                                label: `Weekly Avg ${cat.label} - ${regionData.region}`,
+                                                isLpcd: true,
+                                                dates: weeklyLpcdStats?.dates
+                                              })
+                                            }
+                                            className={`min-w-[40px] px-2 py-1 rounded-md text-xs font-bold transition-all ${value > 0 ? `${cat.key === 'no_water' ? 'text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-800' : cat.key === 'below_55' ? 'text-gray-700 dark:text-gray-300 hover:bg-orange-200 dark:hover:bg-orange-800' : 'text-gray-700 dark:text-gray-300 hover:bg-emerald-200 dark:hover:bg-emerald-800'} cursor-pointer shadow-sm` : "text-gray-400 dark:text-gray-600"}`}
+                                          >
                                             {value}
-                                          </span>
+                                          </button>
                                         </div>
                                       );
                                     })}
@@ -11488,17 +11553,31 @@ const DetailedChlorinePage = () => {
                                       {schemeLpcdRegionComparison.data.map((regionData) => {
                                         const regionStat = schemeStats.find(s => s.region === regionData.region);
                                         const value = regionStat ? (regionStat as any)[cat.key] : 0;
-                                        
-                                        return (
-                                          <div
-                                            key={`weekly-scheme-val-${cat.key}-${regionData.region}`}
-                                            className="px-2 py-2.5 flex items-center justify-center border-r border-indigo-100 dark:border-indigo-900"
-                                          >
-                                            <span className="font-bold text-xs text-gray-700 dark:text-gray-300">
-                                              {value}
-                                            </span>
-                                          </div>
-                                        );
+                                                                                return (
+                                            <div
+                                              key={`weekly-scheme-val-${cat.key}-${regionData.region}`}
+                                              className="px-2 py-2.5 flex items-center justify-center border-r border-indigo-100 dark:border-indigo-900"
+                                            >
+                                              <button
+                                                onClick={() =>
+                                                  value > 0 &&
+                                                  setClickedSchemeComparisonCell({
+                                                    category: `weekly_${cat.key}`,
+                                                    region: regionData.region,
+                                                    label: `Weekly Avg (${cat.label}) - ${regionData.region}`,
+                                                    dates: weeklyLpcdStats?.dates
+                                                  })
+                                                }
+                                                className={`min-w-[40px] px-2 py-1 rounded-md text-xs font-bold transition-all ${
+                                                  value > 0 
+                                                    ? "bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-200 dark:hover:bg-indigo-900/60 cursor-pointer shadow-sm" 
+                                                    : "text-gray-400 dark:text-gray-600"
+                                                }`}
+                                              >
+                                                {value}
+                                              </button>
+                                            </div>
+                                          );
                                       })}
                                       <div className="px-2 py-2.5 flex items-center justify-center bg-indigo-50/50 dark:bg-indigo-950/30">
                                         <span className="font-bold text-xs text-indigo-800 dark:text-indigo-200">
@@ -11702,6 +11781,137 @@ const DetailedChlorinePage = () => {
                                 </p>
                               </div>
                             )
+                          )}
+
+                          {/* Scheme LPCD Comparison Details Card */}
+                          {clickedSchemeComparisonCell && mainTab === "lpcd" && lpcdSubTab === "scheme" && (
+                            <Card className="mt-4 border-0 shadow-lg rounded-xl overflow-hidden">
+                              <CardHeader className="bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-950 dark:to-indigo-950 border-b border-purple-200 dark:border-purple-800 py-2.5">
+                                <div className="flex items-center justify-between">
+                                  <CardTitle className="flex items-center gap-2">
+                                    <div className="p-1.5 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-lg shadow-sm">
+                                      <Building2 className="h-4 w-4 text-white" />
+                                    </div>
+                                    <div>
+                                      <div className="!text-[12px] font-bold text-gray-900 dark:text-white">
+                                        {clickedSchemeComparisonCell.label}
+                                      </div>
+                                      <div className="flex items-center gap-1.5 mt-0.5">
+                                        <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-400 !text-[12px] px-1.5 py-0">
+                                          {clickedSchemeComparisonCell.region}
+                                        </Badge>
+                                        <Badge
+                                          variant="secondary"
+                                          className="!text-[12px] px-1.5 py-0"
+                                        >
+                                          {schemeLpcdComparisonSchemes?.count || 0} Schemes
+                                        </Badge>
+                                      </div>
+                                    </div>
+                                  </CardTitle>
+                                  <div className="flex items-center gap-2">
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => {
+                                        const params = new URLSearchParams({
+                                          region: clickedSchemeComparisonCell.region,
+                                        });
+                                        if (schemeFilter !== 'all') {
+                                          params.append("filterType", schemeFilter);
+                                        }
+                                        window.open(
+                                          `/api/chlorine/scheme-lpcd/region-comparison-schemes-export/${clickedSchemeComparisonCell.category}?${params.toString()}`,
+                                          "_blank",
+                                        );
+                                      }}
+                                      className="h-7 px-2 text-[10px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200"
+                                    >
+                                      <Download className="h-3 w-3 mr-1" />
+                                      Excel
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() =>
+                                        setClickedSchemeComparisonCell(null)
+                                      }
+                                      className="h-7 w-7 p-0 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
+                                    >
+                                      <X className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              </CardHeader>
+                              <CardContent className="p-0">
+                                {isLoadingSchemeComparisonSchemes ? (
+                                  <div className="space-y-2 p-5">
+                                    <Skeleton className="h-10 w-full" />
+                                    <Skeleton className="h-10 w-full" />
+                                    <Skeleton className="h-10 w-full" />
+                                  </div>
+                                ) : schemeLpcdComparisonSchemes &&
+                                  schemeLpcdComparisonSchemes.data &&
+                                  schemeLpcdComparisonSchemes.data.length > 0 ? (
+                                  <div className="overflow-x-auto max-h-[400px] border border-purple-200/60 dark:border-purple-800/60 rounded-xl m-3 shadow-sm">
+                                    <Table className="table-fixed w-full min-w-[1200px]">
+                                      <TableHeader className="sticky top-0 z-10">
+                                        <TableRow className="bg-purple-800 dark:bg-purple-900">
+                                          <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-purple-50 !px-3 !py-3.5 w-[100px] border-r border-white/10">Circle</TableHead>
+                                          <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-purple-50 !px-3 !py-3.5 w-[100px] border-r border-white/10">Division</TableHead>
+                                          <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-purple-50 !px-3 !py-3.5 w-[120px] border-r border-white/10">Scheme ID</TableHead>
+                                          <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-purple-50 !px-3 !py-3.5 w-[200px] border-r border-white/10">Scheme Name</TableHead>
+                                          <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-purple-50 !px-3 !py-3.5 w-[80px] border-r border-white/10 text-right">Pop.</TableHead>
+                                          <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-purple-50 !px-3 !py-3.5 w-[80px] border-r border-white/10 text-center">Villages</TableHead>
+                                          <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-purple-50 !px-3 !py-3.5 w-[80px] border-r border-white/10 text-center">&lt;55</TableHead>
+                                          <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-purple-50 !px-3 !py-3.5 w-[80px] border-r border-white/10 text-center">&gt;55</TableHead>
+                                          <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-purple-50 !px-3 !py-3.5 w-[80px] border-r border-white/10 text-center">No Supply</TableHead>
+                                          <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-purple-50 !px-3 !py-3.5 w-[80px] border-r border-white/10 text-center">LPCD</TableHead>
+                                          <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-purple-50 !px-3 !py-3.5 w-[100px] text-center">Date</TableHead>
+                                        </TableRow>
+                                      </TableHeader>
+                                      <TableBody>
+                                        {schemeLpcdComparisonSchemes.data.map((item, idx) => (
+                                          <TableRow
+                                            key={`${item.scheme_id}-${idx}`}
+                                            className={`transition-all duration-200 hover:bg-purple-50/70 dark:hover:bg-purple-950/40 ${idx % 2 === 0 ? "bg-white dark:bg-slate-900/80" : "bg-purple-50/40 dark:bg-purple-950/20"}`}
+                                          >
+                                            <TableCell className="!px-3 !py-2.5 !text-[12px] truncate border-r border-purple-100/80 dark:border-purple-900/60">{item.circle}</TableCell>
+                                            <TableCell className="!px-3 !py-2.5 !text-[12px] truncate border-r border-purple-100/80 dark:border-purple-900/60">{item.division}</TableCell>
+                                            <TableCell className="!px-3 !py-2.5 !text-[12px] font-mono font-semibold text-purple-700 dark:text-purple-400 truncate border-r border-purple-100/80 dark:border-purple-900/60">{item.scheme_id}</TableCell>
+                                            <TableCell className="!px-3 !py-2.5 !text-[12px] font-semibold text-slate-800 dark:text-slate-200 truncate border-r border-purple-100/80 dark:border-purple-900/60" title={item.scheme_name}>{item.scheme_name}</TableCell>
+                                            <TableCell className="!px-3 !py-2.5 !text-[12px] text-right border-r border-purple-100/80 dark:border-purple-900/60">{item.total_population?.toLocaleString()}</TableCell>
+                                            <TableCell className="!px-3 !py-2.5 !text-[12px] text-center border-r border-purple-100/80 dark:border-purple-900/60">{item.total_villages}</TableCell>
+                                            <TableCell className="!px-3 !py-2.5 !text-[12px] text-center font-semibold text-red-600 border-r border-purple-100/80 dark:border-purple-900/60">{item.villages_below_55}</TableCell>
+                                            <TableCell className="!px-3 !py-2.5 !text-[12px] text-center font-semibold text-green-600 border-r border-purple-100/80 dark:border-purple-900/60">{item.villages_above_55}</TableCell>
+                                            <TableCell className="!px-3 !py-2.5 !text-[12px] text-center font-semibold text-gray-500 border-r border-purple-100/80 dark:border-purple-900/60">{item.villages_zero_supply}</TableCell>
+                                            <TableCell className="!px-3 !py-2.5 !text-[12px] text-center flex items-center justify-center border-r border-purple-100/80 dark:border-purple-900/60">
+                                              <Badge className={`text-[10px] ${
+                                                !item.lpcd_value ? "bg-gray-100 text-gray-600" :
+                                                item.lpcd_value > 55 ? "bg-green-100 text-green-700" :
+                                                "bg-red-100 text-red-700"
+                                              }`}>
+                                                {item.lpcd_value ? Number(item.lpcd_value).toFixed(2) : "N/A"}
+                                              </Badge>
+                                            </TableCell>
+                                            <TableCell className="!px-3 !py-2.5 !text-[12px] text-center whitespace-nowrap">
+                                              {formatDate(item.data_date as string)}
+                                            </TableCell>
+                                          </TableRow>
+                                        ))}
+                                      </TableBody>
+                                    </Table>
+                                  </div>
+                                ) : (
+                                  <div className="text-center py-12">
+                                    <Building2 className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                                    <p className="text-gray-500">
+                                      No detailed scheme data found
+                                    </p>
+                                  </div>
+                                )}
+                              </CardContent>
+                            </Card>
                           )}
 
                           {/* Chlorine Statistics Section */}
@@ -12698,10 +12908,17 @@ const DetailedChlorinePage = () => {
                               comparisonDetails.data.length > 0 && (
                                 <button
                                   onClick={() => {
-                                    window.open(
-                                      `/api/chlorine/overall-region-comparison/export/${clickedComparisonCell.category}?region=${clickedComparisonCell.region}`,
-                                      "_blank",
-                                    );
+                                    const params = new URLSearchParams();
+                                    if (clickedComparisonCell.region)
+                                      params.append("region", clickedComparisonCell.region);
+                                    if (clickedComparisonCell.dates)
+                                      params.append("dates", clickedComparisonCell.dates.join(","));
+                                    if (schemeFilter !== 'all') {
+                                      params.append("filterType", schemeFilter);
+                                    }
+                                    
+                                    const url = `/api/chlorine/overall-region-comparison/export/${clickedComparisonCell.category}?${params.toString()}`;
+                                    window.open(url, "_blank");
                                   }}
                                   className="flex items-center gap-1.5 px-2 py-1 bg-green-600 hover:bg-green-700 text-white rounded-md transition-colors text-xs font-medium shadow-sm"
                                   data-testid="button-export-comparison-excel"
@@ -12901,6 +13118,12 @@ const DetailedChlorinePage = () => {
                                     const params = new URLSearchParams();
                                     if (clickedSchemeComparisonCell.region && clickedSchemeComparisonCell.region !== "All Regions") {
                                       params.append("region", clickedSchemeComparisonCell.region);
+                                    }
+                                    if (clickedSchemeComparisonCell.dates) {
+                                      params.append("dates", clickedSchemeComparisonCell.dates.join(","));
+                                    }
+                                    if (schemeFilter !== 'all') {
+                                      params.append("filterType", schemeFilter);
                                     }
                                     window.open(
                                       `/api/chlorine/scheme-lpcd/region-comparison-schemes-export/${clickedSchemeComparisonCell.category}/7?${params.toString()}`,

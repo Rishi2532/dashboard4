@@ -27,6 +27,73 @@ const requireAdmin = (req: express.Request, res: express.Response, next: express
   next();
 };
 
+// Helper function to get filtered scheme IDs
+async function getFilteredSchemeIds(db: any, filterType: any, fullyCompleted: any) {
+  // If no filter selected, return null to indicate no filtering needed
+  if (!filterType && (!fullyCompleted || fullyCompleted === 'false')) {
+    return null;
+  }
+
+  let statusConditions: string[] = [];
+
+  // Handle legacy fullyCompleted param for backward compatibility
+  if (fullyCompleted === 'true' && (!filterType || filterType === 'fully_completed')) {
+    statusConditions = ['Completed', 'Fully-Completed', 'Fully Completed', 'fully completed'];
+  } else if (filterType) {
+    switch (filterType) {
+      case 'fully_completed':
+        statusConditions = ['Completed', 'Fully-Completed', 'Fully Completed', 'fully completed'];
+        break;
+      case 'commissioned':
+        statusConditions = ['Commissioned'];
+        break;
+      case 'partially_commissioned':
+        statusConditions = ['Partially Commissioned', 'Partial Commissioned'];
+        break;
+      case 'village_work_inprogress':
+        statusConditions = ['Village work inprogress', 'Village Work In Progress'];
+        break;
+      case 'physically_completed':
+        statusConditions = ['Physically Completed'];
+        break;
+      case 'in_progress':
+        statusConditions = ['In Progress', 'Work in Progress'];
+        break;
+      case 'not_started':
+        statusConditions = ['Not Started'];
+        break;
+    }
+  }
+
+  // If we have status conditions, query the database
+  if (statusConditions.length > 0) {
+    try {
+      // Create a parameterized query string for the IN clause
+      // We use LOWER() for case-insensitive comparison
+      const placeholders = statusConditions.map(() => '?').join(','); // drizzle doesn't use ? for raw sql usually but let's see context. 
+                                                                    // Actually using db.select is safer.
+      
+      const results = await db
+        .select({ scheme_id: schemeStatuses.scheme_id })
+        .from(schemeStatuses)
+        .where(
+          sql`LOWER(${schemeStatuses.fully_completion_scheme_status}) IN ${statusConditions.map(s => s.toLowerCase())}`
+        );
+
+      const ids = results.map((r: any) => r.scheme_id);
+      
+      // If matches found, return them. If not, return a special marker or empty list.
+      // Returing ['NO_MATCHES'] to signal that a filter was applied but found nothing.
+      return ids.length > 0 ? ids : ['NO_MATCHES'];
+    } catch (error) {
+      console.error("Error fetching filtered scheme IDs:", error);
+      return [];
+    }
+  }
+
+  return null;
+}
+
 // Get historical pressure data with date range filters
 router.get("/historical", async (req, res) => {
   try {
@@ -60,13 +127,15 @@ router.get("/historical", async (req, res) => {
 // Get all pressure data with optional filters
 router.get("/", async (req, res) => {
   try {
-    const { region, pressureRange, minPressure, maxPressure } = req.query;
+    const { region, pressureRange, minPressure, maxPressure, fullyCompleted, filterType } = req.query;
     
     console.log("Pressure API Request Filters:", {
       region,
       pressureRange,
       minPressure,
-      maxPressure
+      maxPressure,
+      fullyCompleted,
+      filterType
     });
     
     const filter: any = {};
@@ -74,8 +143,15 @@ router.get("/", async (req, res) => {
     if (pressureRange) filter.pressureRange = pressureRange as 'below_0.2' | 'between_0.2_0.7' | 'above_0.7' | 'consistent_zero' | 'consistent_below' | 'consistent_optimal' | 'consistent_above';
     if (minPressure) filter.minPressure = parseFloat(minPressure as string);
     if (maxPressure) filter.maxPressure = parseFloat(maxPressure as string);
+
+    // Apply scheme status filters
+    const db = await getDB();
+    const schemeIds = await getFilteredSchemeIds(db, filterType as string, fullyCompleted as string);
+    if (schemeIds) {
+      filter.schemeIds = schemeIds;
+    }
     
-    console.log("Applied pressure filter object:", filter);
+    console.log("Applied pressure filter object:", { ...filter, schemeIds: filter.schemeIds ? `[${filter.schemeIds.length} IDs]` : undefined });
     
     const pressureData = await storage.getAllPressureData(filter);
     console.log(`Returning ${pressureData.length} pressure records after filtering`);
@@ -102,8 +178,12 @@ router.get("/", async (req, res) => {
 // Get dashboard statistics for pressure data
 router.get("/dashboard-stats", async (req, res) => {
   try {
-    const { region } = req.query;
-    const stats = await storage.getPressureDashboardStats(region as string | undefined);
+    const { region, fullyCompleted, filterType } = req.query;
+    
+    const db = await getDB();
+    const schemeIds = await getFilteredSchemeIds(db, filterType as string, fullyCompleted as string);
+
+    const stats = await storage.getPressureDashboardStats(region as string | undefined, schemeIds);
     
     // Get last import statistics from app_state
     try {
@@ -188,30 +268,25 @@ router.get("/with-water-sensors", async (req, res) => {
 // Get regional pressure sensor statistics
 router.get("/regional-stats", async (req, res) => {
   try {
-    const { fullyCompleted } = req.query;
-    console.log("Fetching regional pressure sensor statistics", { fullyCompleted });
+    const { fullyCompleted, filterType } = req.query;
+    console.log("Fetching regional pressure sensor statistics", { fullyCompleted, filterType });
 
     const db = await getDB();
 
     let schemeIdFilter = "";
-    if (fullyCompleted === "true") {
-      const fullyCompletedSchemeIds = (await db
-        .select({ scheme_id: schemeStatuses.scheme_id })
-        .from(schemeStatuses)
-        .where(
-          sql`LOWER(${schemeStatuses.fully_completion_scheme_status}) IN (
-            LOWER('Completed'), 
-            LOWER('Fully-Completed'), 
-            LOWER('Fully Completed'), 
-            LOWER('fully completed')
-          )`
-        )).map(r => r.scheme_id);
-      
-      if (fullyCompletedSchemeIds.length > 0) {
-        const ids = fullyCompletedSchemeIds.map(id => `'${id}'`).join(',');
-        schemeIdFilter = `AND cs.scheme_id IN (${ids})`;
+    const filteredIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+    
+    if (filteredIds) {
+      if (filteredIds.length === 1 && filteredIds[0] === 'NO_MATCHES') {
+         // No matches found by filter, return empty stats immediately
+         // But we need to return valid structure with empty counts for all regions? 
+         // Or just return empty array?
+         // The current logic queries distinct regions FIRST with the filter.
+         // If we use 'AND scheme_id IN (NULL)' effectively (or impossible ID), we get no regions.
+         schemeIdFilter = "AND cs.scheme_id = 'NO_MATCHES_PLACEHOLDER'";
       } else {
-        schemeIdFilter = "AND cs.scheme_id IN (NULL)";
+         const ids = filteredIds.map((id: string) => `'${id}'`).join(',');
+         schemeIdFilter = `AND cs.scheme_id IN (${ids})`;
       }
     }
 
@@ -291,31 +366,25 @@ router.get("/regional-stats", async (req, res) => {
 // Get pressure division-wise summary 
 router.get("/division-wise-summary", async (req, res) => {
   try {
-    const { region, fullyCompleted } = req.query;
-    console.log(`Fetching pressure division-wise summary for region: ${region || 'all'}`, { fullyCompleted });
+    const { region, fullyCompleted, filterType } = req.query;
+    console.log(`Fetching pressure division-wise summary for region: ${region || 'all'}`, { fullyCompleted, filterType });
     
     const db = await getDB();
 
     let schemeIdFilter = "";
-    if (fullyCompleted === "true") {
-      const fullyCompletedSchemeIds = (await db
-        .select({ scheme_id: schemeStatuses.scheme_id })
-        .from(schemeStatuses)
-        .where(
-          sql`LOWER(${schemeStatuses.fully_completion_scheme_status}) IN (
-            LOWER('Completed'), 
-            LOWER('Fully-Completed'), 
-            LOWER('Fully Completed'), 
-            LOWER('fully completed')
-          )`
-        )).map(r => r.scheme_id);
-      
-      if (fullyCompletedSchemeIds.length > 0) {
-        const ids = fullyCompletedSchemeIds.map(id => `'${id}'`).join(',');
-        schemeIdFilter = `AND scheme_id IN (${ids})`;
-      } else {
-        schemeIdFilter = "AND scheme_id IN (NULL)";
+    const filteredIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+    
+    if (filteredIds) {
+      if (filteredIds.length === 1 && filteredIds[0] === 'NO_MATCHES') {
+         // Return empty result immediately
+         return res.json({
+            success: true,
+            data: [],
+            region: region || 'All Regions'
+         });
       }
+      const ids = filteredIds.map((id: string) => `'${id}'`).join(',');
+      schemeIdFilter = `AND scheme_id IN (${ids})`;
     }
     
     const result = await db.execute(sql`
@@ -542,28 +611,28 @@ router.get("/division-sensors-export", async (req, res) => {
 // Get day-wise breakdown for pressure sensors
 router.get("/day-wise-breakdown", async (req, res) => {
   try {
-    const { region, fullyCompleted } = req.query;
-    console.log(`Fetching pressure day-wise breakdown for region: ${region || 'all'}`, { fullyCompleted });
+    const { region, fullyCompleted, filterType } = req.query;
+    console.log(`Fetching pressure day-wise breakdown for region: ${region || 'all'}`, { fullyCompleted, filterType });
     
     const db = await getDB();
     
     let fullyCompletedSchemeIds: Set<string> | undefined;
     
-    // Get fully completed schemes if requested
-    if (fullyCompleted === "true") {
-      const schemeIds = (await db
-        .select({ scheme_id: schemeStatuses.scheme_id })
-        .from(schemeStatuses)
-        .where(
-          sql`LOWER(${schemeStatuses.fully_completion_scheme_status}) IN (
-            LOWER('Completed'), 
-            LOWER('Fully-Completed'), 
-            LOWER('Fully Completed'), 
-            LOWER('fully completed')
-          )`
-        )).map(r => r.scheme_id);
-      
-      fullyCompletedSchemeIds = new Set(schemeIds);
+    // Get filtered scheme IDs if filter is enabled
+    // Note: getPressureDayWiseBreakdown currently accepts a Set of IDs or undefined.
+    // We reuse getFilteredSchemeIds but converting result to Set.
+    const filteredIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+    
+    if (filteredIds) {
+      if (filteredIds.length === 1 && filteredIds[0] === 'NO_MATCHES') {
+         // Return empty result immediately
+         return res.json({
+            success: true,
+            data: [],
+            region: region || 'all'
+         });
+      }
+      fullyCompletedSchemeIds = new Set(filteredIds);
     }
     
     const breakdown = await storage.getPressureDayWiseBreakdown(
@@ -591,9 +660,9 @@ router.get(["/day-wise-sensors/:metric/:days", "/day-wise-sensors"], async (req,
     let { metric, days } = req.params;
     if (!metric) metric = req.query.metric as string;
     if (!days) days = req.query.days as string;
-    const { region, fullyCompleted } = req.query;
+    const { region, fullyCompleted, filterType } = req.query;
     
-    console.log(`Fetching pressure sensors for metric: ${metric}, days: ${days}, region: ${region || 'all'}`, { fullyCompleted });
+    console.log(`Fetching pressure sensors for metric: ${metric}, days: ${days}, region: ${region || 'all'}`, { fullyCompleted, filterType });
     
     if (!['offline', 'below_0_2', 'above_0_7', 'optimal_0_2_0_7'].includes(metric)) {
       return res.status(400).json({ 
@@ -611,19 +680,21 @@ router.get(["/day-wise-sensors/:metric/:days", "/day-wise-sensors"], async (req,
     const db = await getDB();
 
     let fullyCompletedSchemeIds: Set<string> | undefined;
-    if (fullyCompleted === "true") {
-      const schemeIds = (await db
-        .select({ scheme_id: schemeStatuses.scheme_id })
-        .from(schemeStatuses)
-        .where(
-          sql`LOWER(${schemeStatuses.fully_completion_scheme_status}) IN (
-            LOWER('Completed'), 
-            LOWER('Fully-Completed'), 
-            LOWER('Fully Completed'), 
-            LOWER('fully completed')
-          )`
-        )).map(r => r.scheme_id);
-      fullyCompletedSchemeIds = new Set(schemeIds);
+    const filteredIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+    
+    if (filteredIds) {
+      if (filteredIds.length === 1 && filteredIds[0] === 'NO_MATCHES') {
+         // Return empty result
+         return res.json({
+            success: true,
+            data: [],
+            count: 0,
+            metric,
+            days: daysNum,
+            region: region || 'all'
+         });
+      }
+      fullyCompletedSchemeIds = new Set(filteredIds);
     }
     
     const regionFilter = region && region !== 'All Regions'
@@ -671,9 +742,9 @@ router.get(["/day-wise-sensors-export/:metric/:days", "/day-wise-sensors-export"
     let { metric, days } = req.params;
     if (!metric) metric = req.query.metric as string;
     if (!days) days = req.query.days as string;
-    const { region, fullyCompleted } = req.query;
+    const { region, fullyCompleted, filterType } = req.query;
     
-    console.log(`Exporting pressure sensors for metric: ${metric}, days: ${days}, region: ${region || 'all'}`, { fullyCompleted });
+    console.log(`Exporting pressure sensors for metric: ${metric}, days: ${days}, region: ${region || 'all'}`, { fullyCompleted, filterType });
     
     if (!['offline', 'below_0_2', 'above_0_7', 'optimal_0_2_0_7'].includes(metric)) {
       return res.status(400).json({ 
@@ -691,19 +762,15 @@ router.get(["/day-wise-sensors-export/:metric/:days", "/day-wise-sensors-export"
     const db = await getDB();
 
     let fullyCompletedSchemeIds: Set<string> | undefined;
-    if (fullyCompleted === "true") {
-      const schemeIds = (await db
-        .select({ scheme_id: schemeStatuses.scheme_id })
-        .from(schemeStatuses)
-        .where(
-          sql`LOWER(${schemeStatuses.fully_completion_scheme_status}) IN (
-            LOWER('Completed'), 
-            LOWER('Fully-Completed'), 
-            LOWER('Fully Completed'), 
-            LOWER('fully completed')
-          )`
-        )).map(r => r.scheme_id);
-      fullyCompletedSchemeIds = new Set(schemeIds);
+    const filteredIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+    
+    if (filteredIds) {
+      if (filteredIds.length === 1 && filteredIds[0] === 'NO_MATCHES') {
+         // Return empty data later
+         fullyCompletedSchemeIds = new Set(['NO_MATCHES']); 
+      } else {
+         fullyCompletedSchemeIds = new Set(filteredIds);
+      }
     }
     
     const regionFilter = region && region !== 'All Regions'
@@ -780,26 +847,25 @@ router.get(["/day-wise-sensors-export/:metric/:days", "/day-wise-sensors-export"
 router.get("/details/:statisticType", async (req, res) => {
   try {
     const { statisticType } = req.params;
-    const { region, fullyCompleted } = req.query;
+    const { region, fullyCompleted, filterType } = req.query;
     
-    console.log(`Fetching detailed ${statisticType} pressure sensors for region: ${region}`, { fullyCompleted });
+    console.log(`Fetching detailed ${statisticType} pressure sensors for region: ${region}`, { fullyCompleted, filterType });
     
     const db = await getDB();
     
     let fullyCompletedSchemeIds: Set<string> | undefined;
-    if (fullyCompleted === "true") {
-      const schemeIds = (await db
-        .select({ scheme_id: schemeStatuses.scheme_id })
-        .from(schemeStatuses)
-        .where(
-          sql`LOWER(${schemeStatuses.fully_completion_scheme_status}) IN (
-            LOWER('Completed'), 
-            LOWER('Fully-Completed'), 
-            LOWER('Fully Completed'), 
-            LOWER('fully completed')
-          )`
-        )).map(r => r.scheme_id);
-      fullyCompletedSchemeIds = new Set(schemeIds);
+    const filteredIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+    
+    if (filteredIds) {
+      if (filteredIds.length === 1 && filteredIds[0] === 'NO_MATCHES') {
+         return res.json({
+            success: true,
+            data: [],
+            statisticType,
+            region: region || 'all'
+         });
+      }
+      fullyCompletedSchemeIds = new Set(filteredIds);
     }
     
     const filters = [];

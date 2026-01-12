@@ -43,7 +43,9 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import session from "express-session";
 import { randomBytes } from "crypto";
-import "./init-database.js"; // Run database initialization on startup
+import "./init-database.js"; // Initial data cleanup (optional, based on requirements)
+// initializeDataCleanup();
+// Server restart trigger 
 import { initializeDataCleanup } from "./data-cleanup.js"; // Run data cleanup on startup
 import { mqttService } from "./mqtt-service"; // Initialize MQTT service
 
