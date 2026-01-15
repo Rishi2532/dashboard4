@@ -76,12 +76,24 @@ router.get("/weekly-lpcd/stats", async (req, res) => {
     const weekInfo = getLastCompletedISOWeekInfo();
     console.log("Weekly LPCD Stats Request for:", weekInfo);
 
-    const { fullyCompleted } = req.query;
-    const isFullyCompleted = fullyCompleted === 'true';
+    const { fullyCompleted, filterType } = req.query;
+    console.log(`Weekly LPCD Stats Request for: ${weekInfo.weekNum}`, { fullyCompleted, filterType });
+
+    const db = await getDB();
+    
+    // Get filtered scheme IDs
+    const filteredIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+    let fullyCompletedSchemeIds: Set<string> | undefined;
+    
+    if (filteredIds) {
+       // If filter returns NO_MATCHES string array, keep it as empty set or special handling
+       // For simple set passing:
+       fullyCompletedSchemeIds = new Set(filteredIds);
+    }
     
     const [villageStats, schemeStats] = await Promise.all([
-      storage.getVillageWeeklyStats(weekInfo.dates, isFullyCompleted),
-      storage.getSchemeWeeklyStats(weekInfo.dates, isFullyCompleted)
+      storage.getVillageWeeklyStats(weekInfo.dates, fullyCompletedSchemeIds),
+      storage.getSchemeWeeklyStats(weekInfo.dates, fullyCompletedSchemeIds)
     ]);
 
     res.json({
@@ -802,7 +814,7 @@ router.get("/division-sensors-export", async (req, res) => {
 router.get("/day-wise-breakdown", async (req, res) => {
   try {
     const { region, fullyCompleted, filterType } = req.query;
-    console.log(`Fetching day-wise breakdown for region: ${region || 'all'}`, { fullyCompleted, filterType });
+    console.log(`Fetching day-wise breakdown for region: "${region || 'all'}" (type: ${typeof region})`, { fullyCompleted, filterType });
     
     const db = await getDB();
     const filteredIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
@@ -2355,8 +2367,11 @@ router.get("/overall-region-comparison/details/:category", async (req, res) => {
            // Handle no matches by returning empty result immediately
            return res.json({ success: true, data: [], count: 0 });
         }
+        console.log(`[DEBUG Details] Applied filter with ${filteredIds.length} scheme IDs`);
         const ids = filteredIds.map((id: string) => `'${id}'`).join(',');
         schemeIdFilterGeneric = `AND scheme_id IN (${ids})`;
+      } else {
+        console.log(`[DEBUG Details] No filter applied (filteredIds is null/undefined)`);
       }
 
       if (category.startsWith('weekly_')) {
@@ -2392,11 +2407,7 @@ router.get("/overall-region-comparison/details/:category", async (req, res) => {
                 FROM water_scheme_data_history
                 WHERE region IS NOT NULL
                 ${regionFilter}
-                ${fullyCompleted === 'true' ? `AND EXISTS (
-                    SELECT 1 FROM scheme_status ss 
-                    WHERE ss.scheme_id = water_scheme_data_history.scheme_id 
-                    AND LOWER(ss.fully_completion_scheme_status) IN ('completed', 'fully completed', 'fully-completed')
-                )` : ''}
+                ${schemeIdFilterGeneric}
                 AND (
                     data_date IN (${dateParams})
                     OR
@@ -2720,8 +2731,11 @@ router.get("/overall-region-comparison/export/:category", async (req, res) => {
            res.end();
            return;
         }
+        console.log(`[DEBUG Export] Applied filter with ${filteredIds.length} scheme IDs`);
         const ids = filteredIds.map((id: string) => `'${id}'`).join(',');
         schemeIdFilterGeneric = `AND scheme_id IN (${ids})`;
+      } else {
+        console.log(`[DEBUG Export] No filter applied (filteredIds is null/undefined)`);
       }
 
       let isLpcdCategory = ['above_55', 'below_55', 'consistent_above_55', 'consistent_below_55', 'no_water'].includes(category) || category.startsWith('weekly_');
@@ -2759,11 +2773,7 @@ router.get("/overall-region-comparison/export/:category", async (req, res) => {
                 FROM water_scheme_data_history
                 WHERE region IS NOT NULL
                 ${regionFilter}
-                ${fullyCompleted === 'true' ? `AND EXISTS (
-                    SELECT 1 FROM scheme_status ss 
-                    WHERE ss.scheme_id = water_scheme_data_history.scheme_id 
-                    AND LOWER(ss.fully_completion_scheme_status) IN ('completed', 'fully completed', 'fully-completed')
-                )` : ''}
+                ${schemeIdFilterGeneric}
                 AND (
                     data_date IN (${dateParams})
                     OR
@@ -6041,7 +6051,7 @@ router.get("/scheme-lpcd/region-comparison-schemes/:category", async (req, res) 
     
     if (filteredIds) {
       const ids = filteredIds.map((id: string) => `'${id}'`).join(',');
-      schemeIdFilter = `AND scheme_id IN (${ids})`;
+      schemeIdFilter = `AND sldh.scheme_id IN (${ids})`;
     }
 
     const pool = new pg.Pool({
@@ -6053,7 +6063,7 @@ router.get("/scheme-lpcd/region-comparison-schemes/:category", async (req, res) 
       const params: any[] = [];
       let paramIndex = 1;
       const regionFilter = region && region !== 'All Regions' 
-        ? `AND region = $${paramIndex++}` 
+        ? `AND sldh.region = $${paramIndex++}` 
         : '';
       if (region && region !== 'All Regions') params.push(region);
 
@@ -6084,12 +6094,14 @@ router.get("/scheme-lpcd/region-comparison-schemes/:category", async (req, res) 
 
          query = `
             WITH weekly_data AS (
-                SELECT 
-                    region, circle, division, sub_division, block,
-                    scheme_id, scheme_name, total_population, total_villages,
-                    lpcd_value, water_value, data_date, dashboard_url
-                FROM scheme_lpcd_data_history
-                WHERE region IS NOT NULL
+                SELECT
+                    sldh.region, sldh.circle, sldh.division, sldh.sub_division, 
+                    COALESCE(NULLIF(TRIM(sldh.block), ''), ss.block) as block,
+                    sldh.scheme_id, sldh.scheme_name, sldh.total_population, sldh.total_villages,
+                    sldh.lpcd_value, sldh.water_value, sldh.data_date, sldh.dashboard_url
+                FROM scheme_lpcd_data_history sldh
+                LEFT JOIN scheme_status ss ON ss.scheme_id = sldh.scheme_id
+                WHERE sldh.region IS NOT NULL
                 ${regionFilter}
                 ${schemeIdFilter}
                 AND (
@@ -6104,7 +6116,7 @@ router.get("/scheme-lpcd/region-comparison-schemes/:category", async (req, res) 
                 )
             )
             SELECT
-                region, circle, division, sub_division, block, completion_status,
+                region, circle, division, sub_division, block,
                 scheme_id, scheme_name, total_population, total_villages,
                 ROUND((SUM(COALESCE(NULLIF(TRIM(lpcd_value::text), '')::numeric, 0)) / 7.0), 2) as lpcd_value,
                 ROUND((SUM(COALESCE(NULLIF(TRIM(water_value::text), '')::numeric, 0)) / 7.0), 2) as water_value,
@@ -6143,7 +6155,7 @@ router.get("/scheme-lpcd/region-comparison-schemes/:category", async (req, res) 
             region, circle, division, sub_division, block,
             scheme_id, scheme_name, total_population, total_villages,
             lpcd_value, water_value, data_date, dashboard_url
-          FROM scheme_lpcd_data_history
+          FROM scheme_lpcd_data_history sldh
           WHERE region IS NOT NULL
             ${regionFilter}
             ${schemeIdFilter}
@@ -6182,6 +6194,7 @@ router.get("/scheme-lpcd/region-comparison-schemes/:category", async (req, res) 
           circle: row.circle,
           division: row.division,
           sub_division: row.sub_division,
+          block: row.block,
           scheme_name: row.scheme_name,
           total_population: parseInt(row.total_population) || 0,
           total_villages: parseInt(row.total_villages) || 0,
@@ -6482,6 +6495,7 @@ router.get("/scheme-lpcd/region-comparison-schemes-export/:category/:day", async
                    WHERE region IS NOT NULL
                    ${regionFilter}
                    ${schemeIdFilter}
+                   AND $1::int IS NOT NULL -- Fix: usage of dayNum param to avoid postgres binding error
                    AND (
                        data_date IN (${dateParams})
                      OR

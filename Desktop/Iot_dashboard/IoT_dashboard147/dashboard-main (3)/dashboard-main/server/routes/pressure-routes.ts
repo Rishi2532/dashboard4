@@ -34,61 +34,68 @@ async function getFilteredSchemeIds(db: any, filterType: any, fullyCompleted: an
     return null;
   }
 
-  let statusConditions: string[] = [];
-
-  // Handle legacy fullyCompleted param for backward compatibility
-  if (fullyCompleted === 'true' && (!filterType || filterType === 'fully_completed')) {
-    statusConditions = ['Completed', 'Fully-Completed', 'Fully Completed', 'fully completed'];
-  } else if (filterType) {
-    switch (filterType) {
-      case 'fully_completed':
-        statusConditions = ['Completed', 'Fully-Completed', 'Fully Completed', 'fully completed'];
-        break;
-      case 'commissioned':
-        statusConditions = ['Commissioned'];
-        break;
-      case 'partially_commissioned':
-        statusConditions = ['Partially Commissioned', 'Partial Commissioned'];
-        break;
-      case 'village_work_inprogress':
-        statusConditions = ['Village work inprogress', 'Village Work In Progress'];
-        break;
-      case 'physically_completed':
-        statusConditions = ['Physically Completed'];
-        break;
-      case 'in_progress':
-        statusConditions = ['In Progress', 'Work in Progress'];
-        break;
-      case 'not_started':
-        statusConditions = ['Not Started'];
-        break;
-    }
-  }
-
-  // If we have status conditions, query the database
-  if (statusConditions.length > 0) {
-    try {
-      // Create a parameterized query string for the IN clause
-      // We use LOWER() for case-insensitive comparison
-      const placeholders = statusConditions.map(() => '?').join(','); // drizzle doesn't use ? for raw sql usually but let's see context. 
-                                                                    // Actually using db.select is safer.
+  try {
+    // Handle commissioned filter separately (uses water_supply column)
+    if (filterType === 'commissioned') {
+      const results = await db
+        .select({ scheme_id: schemeStatuses.scheme_id })
+        .from(schemeStatuses)
+        .where(sql`LOWER(${schemeStatuses.water_supply}) = 'yes'`);
       
+      const ids = results.map((r: any) => r.scheme_id);
+      return ids.length > 0 ? ids : ['NO_MATCHES'];
+    }
+
+    // Handle other filters (use fully_completion_scheme_status column)
+    let statusConditions: string[] = [];
+
+    // Handle legacy fullyCompleted param for backward compatibility
+    if (fullyCompleted === 'true' && (!filterType || filterType === 'fully_completed')) {
+      statusConditions = ['Completed', 'Fully-Completed', 'Fully Completed', 'fully completed'];
+    } else if (filterType) {
+      switch (filterType) {
+        case 'fully_completed':
+          statusConditions = ['Completed', 'Fully-Completed', 'Fully Completed', 'fully completed'];
+          break;
+        case 'not_connected':
+          statusConditions = ['Not-Connected', 'Not Connected', 'not connected'];
+          break;
+        case 'partially_commissioned':
+          statusConditions = ['Partially Commissioned', 'Partial Commissioned'];
+          break;
+        case 'village_work_inprogress':
+          statusConditions = ['Village work inprogress', 'Village Work In Progress'];
+          break;
+        case 'physically_completed':
+          statusConditions = ['Physically Completed'];
+          break;
+        case 'in_progress':
+          statusConditions = ['In Progress', 'Work in Progress'];
+          break;
+        case 'not_started':
+          statusConditions = ['Not Started'];
+          break;
+      }
+    }
+
+    // If we have status conditions, query the database
+    if (statusConditions.length > 0) {
       const results = await db
         .select({ scheme_id: schemeStatuses.scheme_id })
         .from(schemeStatuses)
         .where(
-          sql`LOWER(${schemeStatuses.fully_completion_scheme_status}) IN ${statusConditions.map(s => s.toLowerCase())}`
+          sql`LOWER(${schemeStatuses.fully_completion_scheme_status}) IN (${sql.join(statusConditions.map(s => sql`${s.toLowerCase()}`), sql`, `)})`
         );
 
       const ids = results.map((r: any) => r.scheme_id);
       
       // If matches found, return them. If not, return a special marker or empty list.
-      // Returing ['NO_MATCHES'] to signal that a filter was applied but found nothing.
+      // Returning ['NO_MATCHES'] to signal that a filter was applied but found nothing.
       return ids.length > 0 ? ids : ['NO_MATCHES'];
-    } catch (error) {
-      console.error("Error fetching filtered scheme IDs:", error);
-      return [];
     }
+  } catch (error) {
+    console.error("Error fetching filtered scheme IDs:", error);
+    return [];
   }
 
   return null;
@@ -438,7 +445,7 @@ router.get("/division-wise-summary", async (req, res) => {
 // Get pressure sensors by division and metric
 router.get("/division-sensors", async (req, res) => {
   try {
-    const { region, division, metric } = req.query;
+    const { region, division, metric, filterType, fullyCompleted } = req.query;
     
     if (!division) {
       return res.status(400).json({
@@ -469,6 +476,19 @@ router.get("/division-sensors", async (req, res) => {
       ? sql`AND LOWER(region) = LOWER(${region})` 
       : sql``;
     
+    
+    // Get filtered scheme IDs
+    const filteredSchemeIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+    let schemeIdCondition = sql``;
+    if (filteredSchemeIds) {
+      if (filteredSchemeIds.length === 1 && filteredSchemeIds[0] === 'NO_MATCHES') {
+         schemeIdCondition = sql`AND 1=0`;
+      } else {
+         const ids = filteredSchemeIds;
+         const inClause = ids.map(id => `'${id}'`).join(',');
+         schemeIdCondition = sql.raw(`AND scheme_id IN (${inClause})`);
+      }
+    }
     const result = await db.execute(sql`
       SELECT 
         region,
@@ -485,6 +505,7 @@ router.get("/division-sensors", async (req, res) => {
       FROM pressure_data
       WHERE LOWER(division) = LOWER(${division})
       ${regionCondition}
+      ${schemeIdCondition}
       ${metricCondition}
       ORDER BY region, division, village_name
     `);
@@ -509,7 +530,7 @@ router.get("/division-sensors", async (req, res) => {
 // Export pressure sensors by division to Excel
 router.get("/division-sensors-export", async (req, res) => {
   try {
-    const { region, division, metric } = req.query;
+    const { region, division, metric, filterType, fullyCompleted } = req.query;
     
     if (!division) {
       return res.status(400).json({
@@ -540,6 +561,19 @@ router.get("/division-sensors-export", async (req, res) => {
       ? sql`AND LOWER(region) = LOWER(${region})` 
       : sql``;
     
+    
+    // Get filtered scheme IDs
+    const filteredSchemeIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+    let schemeIdCondition = sql``;
+    if (filteredSchemeIds) {
+      if (filteredSchemeIds.length === 1 && filteredSchemeIds[0] === 'NO_MATCHES') {
+         schemeIdCondition = sql`AND 1=0`;
+      } else {
+         const ids = filteredSchemeIds;
+         const inClause = ids.map(id => `'${id}'`).join(',');
+         schemeIdCondition = sql.raw(`AND scheme_id IN (${inClause})`);
+      }
+    }
     const result = await db.execute(sql`
       SELECT 
         region,
@@ -556,6 +590,7 @@ router.get("/division-sensors-export", async (req, res) => {
       FROM pressure_data
       WHERE LOWER(division) = LOWER(${division})
       ${regionCondition}
+      ${schemeIdCondition}
       ${metricCondition}
       ORDER BY region, division, village_name
     `);
@@ -875,7 +910,9 @@ router.get("/details/:statisticType", async (req, res) => {
     }
     
     if (fullyCompletedSchemeIds && fullyCompletedSchemeIds.size > 0) {
-      filters.push(sql`cs.scheme_id = ANY(${Array.from(fullyCompletedSchemeIds)})`);
+      const ids = Array.from(fullyCompletedSchemeIds);
+      const inClause = ids.map(id => `'${id}'`).join(',');
+      filters.push(sql.raw(`cs.scheme_id IN (${inClause})`));
     }
     
     filters.push(sql`cs.pressure_connected = 'Connected'`);
@@ -983,15 +1020,8 @@ router.get("/details/:statisticType", async (req, res) => {
         pd.pressure_date_day_7
       FROM communication_status cs
       LEFT JOIN water_consumption wc ON (
-        cs.region = wc.region AND
-        cs.circle = wc.circle AND
-        cs.division = wc.division AND
-        cs.sub_division = wc.sub_division AND
-        cs.block = wc.block AND
         cs.scheme_id = wc.scheme_id AND
-        cs.scheme_name = wc.scheme_name AND
-        cs.village_name = wc.village_name AND
-        cs.esr_name = wc.esr_name
+        cs.village_name = wc.village_name
       )
       LEFT JOIN pressure_data pd ON (
         cs.region = pd.region AND
@@ -1029,17 +1059,39 @@ router.get("/details/:statisticType", async (req, res) => {
 router.get("/details-export/:statisticType", async (req, res) => {
   try {
     const { statisticType } = req.params;
-    const { region } = req.query;
+    const { region, fullyCompleted, filterType } = req.query;
     
     console.log(`Exporting ${statisticType} pressure sensors for region: ${region}`);
     
     const db = await getDB();
     
+    
+    let fullyCompletedSchemeIds: Set<string> | undefined;
+    const filteredIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+    
+    if (filteredIds) {
+      if (filteredIds.length === 1 && filteredIds[0] === 'NO_MATCHES') {
+         // Create a dummy result that will result in empty excel
+         const query = sql`SELECT 1 WHERE 1=0`; 
+         const result = await db.execute(query);
+         // ... (rest of export logic usually handles empty result gracefully)
+      }
+      fullyCompletedSchemeIds = new Set(filteredIds);
+    }
     const filters = [];
     
     if (region) {
       filters.push(sql`cs.region = ${region}`);
     }
+    
+    if (fullyCompletedSchemeIds && fullyCompletedSchemeIds.size > 0) {
+      const ids = Array.from(fullyCompletedSchemeIds);
+      const inClause = ids.map(id => `'${id}'`).join(',');
+      filters.push(sql.raw(`cs.scheme_id IN (${inClause})`));
+    } else if (filteredIds && filteredIds.length === 1 && filteredIds[0] === 'NO_MATCHES') {
+       filters.push(sql`1=0`);
+    }
+                 
     
     filters.push(sql`cs.pressure_connected = 'Connected'`);
     
@@ -1107,15 +1159,8 @@ router.get("/details-export/:statisticType", async (req, res) => {
         pd.pressure_date_day_7
       FROM communication_status cs
       LEFT JOIN water_consumption wc ON (
-        cs.region = wc.region AND
-        cs.circle = wc.circle AND
-        cs.division = wc.division AND
-        cs.sub_division = wc.sub_division AND
-        cs.block = wc.block AND
         cs.scheme_id = wc.scheme_id AND
-        cs.scheme_name = wc.scheme_name AND
-        cs.village_name = wc.village_name AND
-        cs.esr_name = wc.esr_name
+        cs.village_name = wc.village_name
       )
       LEFT JOIN pressure_data pd ON (
         cs.region = pd.region AND
@@ -1189,11 +1234,28 @@ router.get("/details-export/:statisticType", async (req, res) => {
 // Get overall region comparison data for pressure
 router.get("/overall-region-comparison", async (req, res) => {
   try {
-    console.log("Fetching overall pressure region comparison data");
+    const { fullyCompleted, filterType } = req.query;
+    console.log("Fetching overall pressure region comparison data", { fullyCompleted, filterType });
     
     const db = await getDB();
     
-    const result = await db.execute(sql`
+    // Get filtered scheme IDs
+    let schemeIdFilter = "";
+    let communicationStatusSchemeFilter = "";
+    const filteredIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+
+    if (filteredIds) {
+      if (filteredIds.length === 1 && filteredIds[0] === 'NO_MATCHES') {
+         schemeIdFilter = "AND pd.scheme_id = 'NO_MATCHES_PLACEHOLDER'";
+         communicationStatusSchemeFilter = "AND cs.scheme_id = 'NO_MATCHES_PLACEHOLDER'";
+      } else {
+         const ids = filteredIds.map((id: string) => `'${id}'`).join(',');
+         schemeIdFilter = `AND pd.scheme_id IN (${ids})`;
+         communicationStatusSchemeFilter = `AND cs.scheme_id IN (${ids})`;
+      }
+    }
+    
+    const result = await db.execute(sql.raw(`
       WITH pressure_analysis AS (
         SELECT 
           pd.region,
@@ -1227,14 +1289,14 @@ router.get("/overall-region-comparison", async (req, res) => {
               AND pd.pressure_value_7 > 0.7 THEN 1 ELSE 0 
           END as consistent_above
         FROM pressure_data pd
-        WHERE pd.region IS NOT NULL
+        WHERE pd.region IS NOT NULL ${schemeIdFilter}
       ),
       offline_analysis AS (
         SELECT 
           cs.region,
           COUNT(DISTINCT CASE WHEN cs.pressure_connected = 'Connected' AND cs.pressure_status = 'Offline' THEN cs.id END) as offline_count
         FROM communication_status cs
-        WHERE cs.region IS NOT NULL
+        WHERE cs.region IS NOT NULL ${communicationStatusSchemeFilter}
         GROUP BY cs.region
       )
       SELECT 
@@ -1243,14 +1305,15 @@ router.get("/overall-region-comparison", async (req, res) => {
         COUNT(CASE WHEN pressure_category = 'below_0_2' THEN 1 END) as below_0_2,
         COUNT(CASE WHEN pressure_category = 'optimal_0_2_0_7' THEN 1 END) as optimal_0_2_0_7,
         COUNT(CASE WHEN pressure_category = 'above_0_7' THEN 1 END) as above_0_7,
-        SUM(consistent_below) as consistent_below_0_2,
-        SUM(consistent_optimal) as consistent_optimal,
-        SUM(consistent_above) as consistent_above_0_7
+        COUNT(CASE WHEN consistent_below = 1 THEN 1 END) as consistent_below_0_2,
+        COUNT(CASE WHEN consistent_optimal = 1 THEN 1 END) as consistent_optimal,
+        COUNT(CASE WHEN consistent_above = 1 THEN 1 END) as consistent_above_0_7,
+        COUNT(*) as total_count
       FROM pressure_analysis pa
       LEFT JOIN offline_analysis oa ON pa.region = oa.region
       GROUP BY pa.region, oa.offline_count
       ORDER BY pa.region
-    `);
+    `));
     
     res.json({
       success: true,
@@ -1278,15 +1341,33 @@ router.get("/overall-region-comparison", async (req, res) => {
 router.get("/overall-region-comparison/details/:category", async (req, res) => {
   try {
     const { category } = req.params;
-    const { region } = req.query;
+    const { region, filterType, fullyCompleted } = req.query;
     
-    console.log(`Fetching pressure comparison details for category: ${category}, region: ${region}`);
+    console.log(`Fetching pressure comparison details for category: ${category}, region: ${region}, filter: ${filterType}`);
     
     const db = await getDB();
     
     const regionFilter = region && region !== 'All Regions' 
       ? sql`AND pd.region = ${region}` 
       : sql``;
+
+    // Get filtered scheme IDs
+    let schemeIdFilter = sql``;
+    let communicationStatusSchemeFilter = sql``;
+    const filteredIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+
+    if (filteredIds) {
+      if (filteredIds.length === 1 && filteredIds[0] === 'NO_MATCHES') {
+         schemeIdFilter = sql`AND pd.scheme_id = 'NO_MATCHES_PLACEHOLDER'`;
+         communicationStatusSchemeFilter = sql`AND cs.scheme_id = 'NO_MATCHES_PLACEHOLDER'`;
+      } else {
+         const ids = filteredIds.map((id: string) => id); // Drizzle handles array params slightly differently depending on usage, but here for raw sql we might need manual handling or helper
+         // construct raw IN clause string because sql`` helper might not handle array dynamically for IN clause easily in all drivers without helper
+         const inClause = filteredIds.map((id: string) => `'${id}'`).join(',');
+         schemeIdFilter = sql.raw(`AND pd.scheme_id IN (${inClause})`);
+         communicationStatusSchemeFilter = sql.raw(`AND cs.scheme_id IN (${inClause})`);
+      }
+    }
     
     let categoryCondition;
     switch (category) {
@@ -1307,6 +1388,7 @@ router.get("/overall-region-comparison/details/:category", async (req, res) => {
           FROM communication_status cs
           WHERE cs.pressure_connected = 'Connected'
             AND cs.pressure_status = 'Offline'
+            ${communicationStatusSchemeFilter}
             ${region && region !== 'All Regions' ? sql`AND cs.region = ${region}` : sql``}
           ORDER BY cs.region, cs.village_name
         `;
@@ -1367,6 +1449,7 @@ router.get("/overall-region-comparison/details/:category", async (req, res) => {
       WHERE pd.region IS NOT NULL
         ${regionFilter}
         ${categoryCondition}
+        ${schemeIdFilter}
       ORDER BY pd.region, pd.village_name
     `;
     
@@ -1392,15 +1475,32 @@ router.get("/overall-region-comparison/details/:category", async (req, res) => {
 router.get("/overall-region-comparison/details-export/:category", async (req, res) => {
   try {
     const { category } = req.params;
-    const { region } = req.query;
+    const { region, filterType, fullyCompleted } = req.query;
     
-    console.log(`Exporting pressure comparison details for category: ${category}, region: ${region}`);
+    console.log(`Exporting pressure comparison details for category: ${category}, region: ${region}, filter: ${filterType}`);
     
     const db = await getDB();
     
     const regionFilter = region && region !== 'All Regions' 
       ? sql`AND pd.region = ${region}` 
       : sql``;
+
+    // Get filtered scheme IDs
+    let schemeIdFilter = sql``;
+    let communicationStatusSchemeFilter = sql``;
+    const filteredIds = await getFilteredSchemeIds(db, filterType, fullyCompleted);
+
+    if (filteredIds) {
+      if (filteredIds.length === 1 && filteredIds[0] === 'NO_MATCHES') {
+         schemeIdFilter = sql`AND pd.scheme_id = 'NO_MATCHES_PLACEHOLDER'`;
+         communicationStatusSchemeFilter = sql`AND cs.scheme_id = 'NO_MATCHES_PLACEHOLDER'`;
+      } else {
+         const ids = filteredIds.map((id: string) => id);
+         const inClause = filteredIds.map((id: string) => `'${id}'`).join(',');
+         schemeIdFilter = sql.raw(`AND pd.scheme_id IN (${inClause})`);
+         communicationStatusSchemeFilter = sql.raw(`AND cs.scheme_id IN (${inClause})`);
+      }
+    }
     
     let categoryCondition;
     let queryData: any[] = [];
@@ -1423,6 +1523,7 @@ router.get("/overall-region-comparison/details-export/:category", async (req, re
           FROM communication_status cs
           WHERE cs.pressure_connected = 'Connected'
             AND cs.pressure_status = 'Offline'
+            ${communicationStatusSchemeFilter}
             ${region && region !== 'All Regions' ? sql`AND cs.region = ${region}` : sql``}
           ORDER BY cs.region, cs.village_name
         `;
@@ -1479,6 +1580,7 @@ router.get("/overall-region-comparison/details-export/:category", async (req, re
         WHERE pd.region IS NOT NULL
           ${regionFilter}
           ${categoryCondition}
+          ${schemeIdFilter}
         ORDER BY pd.region, pd.village_name
       `;
       const result = await db.execute(query);

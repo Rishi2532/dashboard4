@@ -815,11 +815,13 @@ const SchemeLpcdDashboard = () => {
 
   // Format LPCD date values (handle old date formats)
   const formatLpcdDate = (dateString: string): string => {
+    const currentYear = new Date().getFullYear();
+
     // If the date already has slashes (e.g., "5/10/2025"), return it as is
     if (dateString.includes("/")) {
-      // Replace 2001 with 2025 if needed
+      // Replace 2001 with current year if needed (legacy hack)
       if (dateString.includes("2001")) {
-        return dateString.replace("2001", "2025");
+        return dateString.replace("2001", currentYear.toString());
       }
       return dateString;
     }
@@ -848,17 +850,19 @@ const SchemeLpcdDashboard = () => {
         };
 
         if (monthMap[month]) {
-          return `${monthMap[month]}/${day}/2025`;
+          return `${monthMap[month]}/${day}/${currentYear}`;
         }
       }
     }
 
-    // For any other format, try to parse it or return with current year
+    // For any other format, try to parse it
     try {
       const parsedDate = new Date(dateString);
       if (!isNaN(parsedDate.getTime())) {
-        // Set the year to current year (2025)
-        parsedDate.setFullYear(2025);
+        // Use the actual year from the date, or fallback to current year if it's 2001 (legacy)
+        if (parsedDate.getFullYear() === 2001) {
+            parsedDate.setFullYear(currentYear);
+        }
         return parsedDate.toLocaleDateString();
       }
 

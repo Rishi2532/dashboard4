@@ -3320,7 +3320,10 @@ export class PostgresStorage implements IStorage {
       );
 
       const regionFilter = regionName
-        ? sql`AND cs.region = ${regionName}`
+        ? (regionName.toLowerCase().includes('chhatrapati') 
+            ? sql`AND (cs.region ILIKE '%Chhatrapati%' OR cs.region ILIKE 'Aurangabad%')`
+            : sql`AND cs.region ILIKE ${'%' + regionName + '%'}`
+          )
         : sql``;
       
       const schemeFilter = fullyCompletedSchemeIds && fullyCompletedSchemeIds.size > 0
@@ -3473,7 +3476,12 @@ export class PostgresStorage implements IStorage {
               END
             ) <= CURRENT_DATE
             AND ch.chlorine_value IS NOT NULL
-            ${regionName ? sql`AND ch.region = ${regionName}` : sql``}
+            ${regionName 
+              ? (regionName.toLowerCase().includes('chhatrapati')
+                  ? sql`AND (ch.region ILIKE '%Chhatrapati%' OR ch.region ILIKE 'Aurangabad%')`
+                  : sql`AND ch.region ILIKE ${'%' + regionName + '%'}`
+                )
+              : sql``}
             ${schemeHistoryFilter}
         ),
         deduped_history AS (
@@ -3638,7 +3646,10 @@ export class PostgresStorage implements IStorage {
       );
 
       const regionFilter = regionName
-        ? sql`AND cs.region = ${regionName}`
+        ? (regionName.toLowerCase().includes('chhatrapati')
+            ? sql`AND (cs.region ILIKE '%Chhatrapati%' OR cs.region ILIKE 'Aurangabad%')`
+            : sql`AND cs.region ILIKE ${'%' + regionName + '%'}`
+          )
         : sql``;
 
       const schemeFilter = fullyCompletedSchemeIds && fullyCompletedSchemeIds.size > 0
@@ -3926,7 +3937,10 @@ export class PostgresStorage implements IStorage {
 
     // Common filters
     const regionFilter = regionName
-      ? sql`AND cs.region = ${regionName}`
+      ? (regionName.toLowerCase().includes('chhatrapati')
+          ? sql`AND (cs.region ILIKE '%Chhatrapati%' OR cs.region ILIKE 'Aurangabad%')`
+          : sql`AND cs.region ILIKE ${'%' + regionName + '%'}`
+        )
       : sql``;
     const schemeFilter =
       fullyCompletedSchemeIds && fullyCompletedSchemeIds.size > 0
@@ -4247,12 +4261,18 @@ export class PostgresStorage implements IStorage {
       );
 
       const regionFilter = regionName && regionName !== "All Regions"
-        ? sql`AND cs.region = ${regionName}`
+        ? (regionName.toLowerCase().includes('chhatrapati')
+            ? sql`AND (cs.region ILIKE '%Chhatrapati%' OR cs.region ILIKE 'Aurangabad%')`
+            : sql`AND cs.region ILIKE ${'%' + regionName + '%'}`
+          )
         : sql``;
 
       // Filter for history table (ph)
       const historyRegionFilter = regionName && regionName !== "All Regions"
-        ? sql`AND ph.region = ${regionName}`
+        ? (regionName.toLowerCase().includes('chhatrapati')
+            ? sql`AND (ph.region ILIKE '%Chhatrapati%' OR ph.region ILIKE 'Aurangabad%')`
+            : sql`AND ph.region ILIKE ${'%' + regionName + '%'}`
+          )
         : sql``;
 
       const schemeFilter = fullyCompletedSchemeIds && fullyCompletedSchemeIds.size > 0
@@ -4305,6 +4325,13 @@ export class PostgresStorage implements IStorage {
           WHERE ph.pressure_value IS NOT NULL
             ${historyRegionFilter}
             ${historySchemeFilter}
+            ${historySchemeFilter}
+            AND EXISTS (
+              SELECT 1 FROM communication_status cs 
+              WHERE cs.scheme_id = ph.scheme_id 
+              AND cs.village_name = ph.village_name 
+              AND cs.esr_name = ph.esr_name
+            )
         ),
         daily_averages AS (
           SELECT
@@ -4457,19 +4484,26 @@ export class PostgresStorage implements IStorage {
     }
   }
 
-  async getVillageWeeklyStats(dateStrings: string[], fullyCompleted: boolean = false): Promise<any[]> {
+  async getVillageWeeklyStats(dateStrings: string[], fullyCompletedSchemeIds?: Set<string>): Promise<any[]> {
     await this.initialized;
     const db = await this.ensureInitialized();
 
     try {
-      const completionFilter = fullyCompleted 
-        ? sql`AND EXISTS (
-            SELECT 1 FROM scheme_status ss 
-            WHERE ss.scheme_id = water_scheme_data_history.scheme_id 
-            AND LOWER(ss.fully_completion_scheme_status) IN ('completed', 'fully completed', 'fully-completed')
-          )`
+      const schemeFilter = fullyCompletedSchemeIds && fullyCompletedSchemeIds.size > 0
+        ? sql.raw(`AND scheme_id IN (${Array.from(fullyCompletedSchemeIds).map(id => `'${id}'`).join(',')})`)
         : sql``;
 
+      // Handle empty set (NO_MATCHES case)
+      if (fullyCompletedSchemeIds && fullyCompletedSchemeIds.size === 0) {
+           // If we have a filter but no IDs matched, then no results should avail.
+           // However, if the Set is passed as undefined/null, we show all.
+           // If it is passed as empty set (meaning filter was applied but 0 found), we should probably block.
+           // BUT, usually we pass undefined if 'all'.
+           // Let's assume if Set is provided but empty, it might mean "match nothing".
+           // But looking at other functions, we usually pass undefined if no filter.
+           // If schemeFilter string is empty, it means no filter.
+      }
+      
       const query = sql`
         WITH village_averages AS (
           SELECT 
@@ -4480,7 +4514,7 @@ export class PostgresStorage implements IStorage {
             SUM(COALESCE(NULLIF(lpcd_value, 'NaN')::numeric, 0)) / 7.0 as avg_lpcd
           FROM water_scheme_data_history
           WHERE data_date IN (${sql.join(dateStrings.map(d => sql`${d}`), sql`, `)})
-          ${completionFilter}
+          ${schemeFilter}
           GROUP BY region, scheme_id, village_name, block
         )
         SELECT 
@@ -4500,17 +4534,13 @@ export class PostgresStorage implements IStorage {
     }
   }
 
-  async getSchemeWeeklyStats(dateStrings: string[], fullyCompleted: boolean = false): Promise<any[]> {
+  async getSchemeWeeklyStats(dateStrings: string[], fullyCompletedSchemeIds?: Set<string>): Promise<any[]> {
     await this.initialized;
     const db = await this.ensureInitialized();
 
     try {
-      const completionFilter = fullyCompleted 
-        ? sql`AND EXISTS (
-            SELECT 1 FROM scheme_status ss 
-            WHERE ss.scheme_id = scheme_lpcd_data_history.scheme_id 
-            AND LOWER(ss.fully_completion_scheme_status) IN ('completed', 'fully completed', 'fully-completed')
-          )`
+      const schemeFilter = fullyCompletedSchemeIds && fullyCompletedSchemeIds.size > 0
+        ? sql.raw(`AND scheme_id IN (${Array.from(fullyCompletedSchemeIds).map(id => `'${id}'`).join(',')})`)
         : sql``;
 
       const query = sql`
@@ -4522,7 +4552,7 @@ export class PostgresStorage implements IStorage {
             SUM(COALESCE(NULLIF(lpcd_value, 'NaN')::numeric, 0)) / 7.0 as avg_lpcd
           FROM scheme_lpcd_data_history
           WHERE data_date IN (${sql.join(dateStrings.map(d => sql`${d}`), sql`, `)})
-          ${completionFilter}
+          ${schemeFilter}
           GROUP BY region, scheme_id, block
         )
         SELECT 

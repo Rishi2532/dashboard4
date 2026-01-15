@@ -443,7 +443,12 @@ const DetailedChlorinePage = () => {
     useState<ClickedSchemeComparisonCell | null>(null);
 
   // Scheme Filter
-  const [schemeFilter, setSchemeFilter] = useState<string>("all");
+  const [schemeFilter, setSchemeFilter] = useState<string>("commissioned");
+
+  // Debug: Log filter changes
+  useEffect(() => {
+    console.log('🔍 [FILTER CHANGED]', { schemeFilter, mainTab });
+  }, [schemeFilter, mainTab]);
 
   const formatDate = (dateStr: string | null) => {
     if (!dateStr) return "N/A";
@@ -1398,11 +1403,8 @@ const DetailedChlorinePage = () => {
     enabled: mainTab === "pressure",
     queryFn: async () => {
       const params = new URLSearchParams();
-      if (schemeFilter !== "all") {
+      if (schemeFilter !== 'all') {
         params.append("filterType", schemeFilter);
-      }
-      if (schemeFilter === "fully_completed") {
-        params.append("fullyCompleted", "true");
       }
       const queryString = params.toString();
       const url = `/api/pressure/regional-stats${queryString ? `?${queryString}` : ""}`;
@@ -1504,6 +1506,7 @@ const DetailedChlorinePage = () => {
     category: "offline" | "below_0_2" | "above_0_7" | "optimal_0_2_0_7";
     label: string;
   }
+  const [showDailyData, setShowDailyData] = useState<boolean>(false);
   const [
     clickedPressureRegionComparisonCell,
     setClickedPressureRegionComparisonCell,
@@ -1616,11 +1619,8 @@ const DetailedChlorinePage = () => {
     enabled: mainTab === "pressure",
     queryFn: async () => {
       const params = new URLSearchParams();
-      if (schemeFilter !== "all") {
+      if (schemeFilter !== 'all') {
         params.append("filterType", schemeFilter);
-      }
-      if (schemeFilter === "fully_completed") {
-        params.append("fullyCompleted", "true");
       }
       const queryString = params.toString();
       const url = `/api/pressure/overall-region-comparison${queryString ? `?${queryString}` : ""}`;
@@ -1776,6 +1776,9 @@ const DetailedChlorinePage = () => {
       const params = new URLSearchParams();
       if (pressureDayWiseRegion && pressureDayWiseRegion !== "All Regions") {
         params.append("region", pressureDayWiseRegion);
+      }
+      if (schemeFilter !== 'all') {
+        params.append("filterType", schemeFilter);
       }
       if (schemeFilter === "fully_completed") {
         params.append("fullyCompleted", "true");
@@ -2709,6 +2712,17 @@ const DetailedChlorinePage = () => {
                   <SelectItem value="in_progress">Partial (In Progress)</SelectItem>
                 </SelectContent>
               </Select>
+              
+              <div className="h-6 w-px bg-gray-300 dark:bg-gray-600 mx-2"></div>
+              
+              <Button
+                variant={showDailyData ? "default" : "outline"}
+                onClick={() => setShowDailyData(!showDailyData)}
+                className={`transition-all ${showDailyData ? "bg-indigo-600 hover:bg-indigo-700" : ""}`}
+              >
+                <Calendar className="mr-2 h-4 w-4" />
+                Daily Data
+              </Button>
             </div>
 
             {/* Main Tabs: LPCD (default) and Chlorine */}
@@ -5152,8 +5166,18 @@ const DetailedChlorinePage = () => {
                                     clickedPressureCell.region === "All Regions"
                                       ? ""
                                       : clickedPressureCell.region;
+                                  
+                                  const params = new URLSearchParams();
+                                  if (region) params.append("region", region);
+                                  if (schemeFilter !== 'all') {
+                                    params.append("filterType", schemeFilter);
+                                  }
+                                  if (schemeFilter === "fully_completed") {
+                                    params.append("fullyCompleted", "true");
+                                  }
+
                                   window.open(
-                                    `/api/pressure/details-export/${clickedPressureCell.statisticType}?region=${encodeURIComponent(region || "")}`,
+                                    `/api/pressure/details-export/${clickedPressureCell.statisticType}?${params.toString()}`,
                                     "_blank",
                                   );
                                 }}
@@ -6766,7 +6790,7 @@ const DetailedChlorinePage = () => {
                             )}
 
                             {/* Pressure Day-Wise Detail Card */}
-                            {clickedPressureDayWiseCell && (
+                            {/* {clickedPressureDayWiseCell && (
                               <Card className="mt-4 border-2 border-orange-200 dark:border-orange-800 shadow-lg">
                                 <CardHeader className="bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-950 dark:to-amber-950 border-b border-orange-200 dark:border-orange-800 py-3">
                                   <CardTitle className="flex items-center justify-between">
@@ -6791,6 +6815,9 @@ const DetailedChlorinePage = () => {
                                           const params = new URLSearchParams();
                                           if (pressureDayWiseRegion && pressureDayWiseRegion !== "All Regions") {
                                             params.append("region", pressureDayWiseRegion);
+                                          }
+                                          if (schemeFilter !== 'all') {
+                                            params.append("filterType", schemeFilter);
                                           }
                                           if (schemeFilter === "fully_completed") {
                                             params.append("fullyCompleted", "true");
@@ -6954,7 +6981,7 @@ const DetailedChlorinePage = () => {
                                   )}
                                 </CardContent>
                               </Card>
-                            )}
+                            )} */}
                           </>
                         )}
 
@@ -8179,7 +8206,7 @@ const DetailedChlorinePage = () => {
                                     Status
                                   </TableHead>
                                   <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-orange-50 !px-4 !py-3.5 w-[80px] text-center border-r border-white/10">
-                                    Pressure
+                                    Pressure(bar)
                                   </TableHead>
                                   <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-orange-50 !px-4 !py-3.5 w-[90px] text-center border-r border-white/10">
                                     Date
@@ -8366,7 +8393,7 @@ const DetailedChlorinePage = () => {
                                     Status
                                   </TableHead>
                                   <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-amber-50 !px-4 !py-3.5 w-[80px] text-center border-r border-white/10">
-                                    Chlorine
+                                    Chlorine(mg/l)
                                   </TableHead>
                                   <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-amber-50 !px-4 !py-3.5 w-[90px] text-center border-r border-white/10">
                                     Date
@@ -8472,12 +8499,18 @@ const DetailedChlorinePage = () => {
                           <div className="flex gap-1.5">
                             <button
                               onClick={() => {
-                                const region =
-                                  pressureDayWiseRegion === "All Regions"
-                                    ? ""
-                                    : pressureDayWiseRegion;
+                                const params = new URLSearchParams();
+                                if (pressureDayWiseRegion && pressureDayWiseRegion !== "All Regions") {
+                                  params.append("region", pressureDayWiseRegion);
+                                }
+                                if (schemeFilter !== 'all') {
+                                  params.append("filterType", schemeFilter);
+                                }
+                                if (schemeFilter === "fully_completed") {
+                                  params.append("fullyCompleted", "true");
+                                }
                                 window.open(
-                                  `/api/pressure/day-wise-sensors-export/${clickedPressureDayWiseCell.metric}/${clickedPressureDayWiseCell.days}?region=${encodeURIComponent(region)}`,
+                                  `/api/pressure/day-wise-sensors-export/${clickedPressureDayWiseCell.metric}/${clickedPressureDayWiseCell.days}?${params.toString()}`,
                                   "_blank",
                                 );
                               }}
@@ -8536,7 +8569,7 @@ const DetailedChlorinePage = () => {
                                     Status
                                   </TableHead>
                                   <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-orange-50 !px-4 !py-3.5 w-[80px] text-center border-r border-white/10">
-                                    Pressure
+                                    Pressure(bar)
                                   </TableHead>
                                   <TableHead className="font-semibold text-[11px] uppercase tracking-wider text-orange-50 !px-4 !py-3.5 w-[90px] text-center border-r border-white/10">
                                     Date
@@ -11015,6 +11048,7 @@ const DetailedChlorinePage = () => {
                         <div className="overflow-x-auto p-4">
                           {/* Village LPCD Statistics Section */}
                           {mainTab === "lpcd" && lpcdSubTab === "village" && (
+                            <>
                             <div className="rounded-xl border-2 border-violet-200 dark:border-violet-800 overflow-hidden shadow-sm">
                               <div className="bg-gradient-to-r from-violet-600 to-purple-600 px-4 py-2.5 flex items-center gap-2">
                                 <Home className="h-4 w-4 text-white" />
@@ -11113,6 +11147,89 @@ const DetailedChlorinePage = () => {
                               })}
 
 
+                                {/* Current Day TOTAL Row - Placed after current day metrics */}
+                                <div
+                                  className="grid bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-950/50 dark:to-purple-950/50 border-b-2 border-violet-200 dark:border-violet-800"
+                                  style={{
+                                    gridTemplateColumns: `180px repeat(${overallComparisonData.data.length + 1}, 1fr)`,
+                                  }}
+                                >
+                                  <div className="px-3 py-2.5 text-xs font-bold text-violet-700 dark:text-violet-300 border-r-2 border-violet-200 dark:border-violet-800 flex items-center">
+                                    <span className="w-2 h-2 rounded-full bg-violet-400 mr-2"></span>
+                                    Total
+                                  </div>
+                                  {overallComparisonData.data.map(
+                                    (regionData, idx) => {
+                                      const currentDayTotal =
+                                        regionData.above_55 +
+                                        regionData.below_55 +
+                                        regionData.no_water;
+                                      return (
+                                        <div
+                                          key={`lpcd-current-total-${regionData.region}`}
+                                          className="px-2 py-2.5 flex items-center justify-center border-r border-violet-200 dark:border-violet-800"
+                                        >
+                                          <span className="min-w-[40px] px-2 py-1 rounded-md text-xs font-bold bg-violet-100 dark:bg-violet-900 text-dark-700 dark:text-violet-300">
+                                            {currentDayTotal}
+                                          </span>
+                                        </div>
+                                      );
+                                    },
+                                  )}
+                                  <div className="px-2 py-2.5 flex items-center justify-center bg-violet-100/50 dark:bg-violet-900/50">
+                                    <span className="min-w-[40px] px-2 py-1 rounded-md text-xs font-bold bg-violet-200 dark:bg-violet-800 text-dark-800 dark:text-violet-200">
+                                      {overallComparisonData.data.reduce(
+                                        (sum, r) =>
+                                          sum +
+                                          r.above_55 +
+                                          r.below_55 +
+                                          r.no_water,
+                                        0,
+                                      )}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+
+                            {showDailyData && (
+                              <>
+                                <div className="h-8"></div>
+
+                                <div className="rounded-xl border-2 border-violet-200 dark:border-violet-800 overflow-hidden shadow-sm">
+                              <div className="bg-gradient-to-r from-violet-600 to-purple-600 px-4 py-2.5 flex items-center gap-2">
+                                <Home className="h-4 w-4 text-white" />
+                                <span className="text-white font-semibold text-sm tracking-wide">
+                                  LPCD DETAILED STATISTICS (Villages)
+                                </span>
+                              </div>
+
+                              {/* Header Row */}
+                              <div
+                                className="grid border-b-2 border-violet-200 dark:border-violet-800"
+                                style={{
+                                  gridTemplateColumns: `180px repeat(${overallComparisonData.data.length + 1}, 1fr)`,
+                                }}
+                              >
+                                <div className="bg-violet-50 dark:bg-violet-950 px-3 py-3 font-semibold text-xs text-violet-800 dark:text-violet-200 border-r-2 border-violet-200 dark:border-violet-800 flex items-center">
+                                  Metric
+                                </div>
+                                {overallComparisonData.data.map(
+                                  (regionData, idx) => (
+                                    <div
+                                      key={`lpcd-header-detailed-${regionData.region}`}
+                                      className="bg-violet-50 dark:bg-violet-950 px-2 py-3 text-center font-bold text-xs text-violet-800 dark:text-violet-200 border-r border-violet-200 dark:border-violet-800"
+                                    >
+                                      {regionData.region}
+                                    </div>
+                                  ),
+                                )}
+                                <div className="bg-violet-100 dark:bg-violet-900 px-2 py-3 text-center font-bold text-xs text-violet-900 dark:text-violet-100">
+                                  TOTAL
+                                </div>
+                              </div>
+
+                              <div className="bg-white dark:bg-gray-900">
                                 {/* >55 LPCD (Good) Row */}
                                 <div
                                   className="grid border-b border-violet-100 dark:border-violet-900 hover:bg-violet-50/50 dark:hover:bg-violet-950/30 transition-colors"
@@ -11242,49 +11359,6 @@ const DetailedChlorinePage = () => {
                                     <span className="min-w-[40px] px-2 py-1 rounded-md text-xs font-bold bg-rose-200 dark:bg-rose-800 text-rose-800 dark:text-rose-200">
                                       {overallComparisonData.data.reduce(
                                         (sum, r) => sum + r.no_water,
-                                        0,
-                                      )}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                {/* Current Day TOTAL Row - Placed after current day metrics */}
-                                <div
-                                  className="grid bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-950/50 dark:to-purple-950/50 border-b-2 border-violet-200 dark:border-violet-800"
-                                  style={{
-                                    gridTemplateColumns: `180px repeat(${overallComparisonData.data.length + 1}, 1fr)`,
-                                  }}
-                                >
-                                  <div className="px-3 py-2.5 text-xs font-bold text-violet-700 dark:text-violet-300 border-r-2 border-violet-200 dark:border-violet-800 flex items-center">
-                                    <span className="w-2 h-2 rounded-full bg-violet-400 mr-2"></span>
-                                    Current Day Total
-                                  </div>
-                                  {overallComparisonData.data.map(
-                                    (regionData, idx) => {
-                                      const currentDayTotal =
-                                        regionData.above_55 +
-                                        regionData.below_55 +
-                                        regionData.no_water;
-                                      return (
-                                        <div
-                                          key={`lpcd-current-total-${regionData.region}`}
-                                          className="px-2 py-2.5 flex items-center justify-center border-r border-violet-200 dark:border-violet-800"
-                                        >
-                                          <span className="min-w-[40px] px-2 py-1 rounded-md text-xs font-bold bg-violet-100 dark:bg-violet-900 text-dark-700 dark:text-violet-300">
-                                            {currentDayTotal}
-                                          </span>
-                                        </div>
-                                      );
-                                    },
-                                  )}
-                                  <div className="px-2 py-2.5 flex items-center justify-center bg-violet-100/50 dark:bg-violet-900/50">
-                                    <span className="min-w-[40px] px-2 py-1 rounded-md text-xs font-bold bg-violet-200 dark:bg-violet-800 text-dark-800 dark:text-violet-200">
-                                      {overallComparisonData.data.reduce(
-                                        (sum, r) =>
-                                          sum +
-                                          r.above_55 +
-                                          r.below_55 +
-                                          r.no_water,
                                         0,
                                       )}
                                     </span>
@@ -11482,6 +11556,9 @@ const DetailedChlorinePage = () => {
                                 </div>
                               </div>
                             </div>
+                              </>
+                            )}
+                            </>
                           )}
 
                           {/* Scheme LPCD Statistics Section */}
@@ -11491,6 +11568,7 @@ const DetailedChlorinePage = () => {
                                 <Skeleton className="h-48 w-full" />
                               </div>
                             ) : schemeLpcdRegionComparison?.data?.length > 0 ? (
+                              <>
                               <div className="rounded-xl border-2 border-purple-200 dark:border-purple-800 overflow-hidden shadow-sm">
                                 <div className="bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-2.5 flex items-center gap-2">
                                   <Building2 className="h-4 w-4 text-white" />
@@ -11616,6 +11694,45 @@ const DetailedChlorinePage = () => {
                                     </div>
                                   </div>
 
+                                </div>
+                              </div>
+
+                              {showDailyData && (
+                                <>
+                                  <div className="h-8"></div>
+
+                                  <div className="rounded-xl border-2 border-purple-200 dark:border-purple-800 overflow-hidden shadow-sm">
+                                <div className="bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-2.5 flex items-center gap-2">
+                                  <Building2 className="h-4 w-4 text-white" />
+                                  <span className="text-white font-semibold text-sm tracking-wide">
+                                    SCHEME LPCD DETAILED STATISTICS
+                                  </span>
+                                </div>
+
+                                {/* Header Row */}
+                                <div
+                                  className="grid border-b-2 border-purple-200 dark:border-purple-800"
+                                  style={{
+                                    gridTemplateColumns: `180px repeat(${schemeLpcdRegionComparison.data.length + 1}, 1fr)`,
+                                  }}
+                                >
+                                  <div className="bg-purple-50 dark:bg-purple-950 px-3 py-3 font-semibold text-xs text-purple-800 dark:text-purple-200 border-r-2 border-purple-200 dark:border-purple-800 flex items-center">
+                                    Metric
+                                  </div>
+                                  {schemeLpcdRegionComparison.data.map((regionData) => (
+                                    <div
+                                      key={`scheme-lpcd-header-detailed-${regionData.region}`}
+                                      className="bg-purple-50 dark:bg-purple-950 px-2 py-3 text-center font-bold text-xs text-purple-800 dark:text-purple-200 border-r border-purple-200 dark:border-purple-800"
+                                    >
+                                      {regionData.region}
+                                    </div>
+                                  ))}
+                                  <div className="bg-purple-100 dark:bg-purple-900 px-2 py-3 text-center font-bold text-xs text-purple-900 dark:text-purple-100">
+                                    TOTAL
+                                  </div>
+                                </div>
+
+                                <div className="bg-white dark:bg-gray-900">
                                   {/* >55 LPCD (Good) Row */}
                                   <div
                                     className="grid border-b border-purple-100 dark:border-purple-900 hover:bg-purple-50/50 dark:hover:bg-purple-950/30 transition-colors"
@@ -11773,6 +11890,9 @@ const DetailedChlorinePage = () => {
                                   </div>
                                 </div>
                               </div>
+                                </>
+                              )}
+                              </>
                             ) : (
                               <div className="text-center py-12">
                                 <Building2 className="h-12 w-12 text-gray-300 mx-auto mb-3" />
@@ -11784,7 +11904,7 @@ const DetailedChlorinePage = () => {
                           )}
 
                           {/* Scheme LPCD Comparison Details Card */}
-                          {clickedSchemeComparisonCell && mainTab === "lpcd" && lpcdSubTab === "scheme" && (
+                          {/* {clickedSchemeComparisonCell && mainTab === "lpcd" && lpcdSubTab === "scheme" && (
                             <Card className="mt-4 border-0 shadow-lg rounded-xl overflow-hidden">
                               <CardHeader className="bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-950 dark:to-indigo-950 border-b border-purple-200 dark:border-purple-800 py-2.5">
                                 <div className="flex items-center justify-between">
@@ -11912,7 +12032,7 @@ const DetailedChlorinePage = () => {
                                 )}
                               </CardContent>
                             </Card>
-                          )}
+                          )} */}
 
                           {/* Chlorine Statistics Section */}
                           {mainTab === "chlorine" && (
@@ -12140,7 +12260,7 @@ const DetailedChlorinePage = () => {
                                 >
                                   <div className="px-3 py-2.5 text-xs font-bold text-cyan-700 dark:text-cyan-300 border-r-2 border-cyan-200 dark:border-cyan-800 flex items-center">
                                     <span className="w-2 h-2 rounded-full bg-cyan-400 mr-2"></span>
-                                    Current Day Total
+                                    Total
                                   </div>
                                   {overallComparisonData.data.map(
                                     (regionData, idx) => {
@@ -12595,7 +12715,7 @@ const DetailedChlorinePage = () => {
                                     >
                                       <div className="px-3 py-2.5 text-xs font-bold text-orange-700 dark:text-orange-300 border-r-2 border-orange-200 dark:border-orange-800 flex items-center">
                                         <span className="w-2 h-2 rounded-full bg-orange-400 mr-2"></span>
-                                        Current Day Total
+                                        Total
                                       </div>
                                       {pressureOverallComparison.data.map(
                                         (regionData: any) => {
@@ -13264,8 +13384,18 @@ const DetailedChlorinePage = () => {
                               variant="outline"
                               size="sm"
                               onClick={() => {
+                                const params = new URLSearchParams();
+                                if (clickedPressureComparisonCell.region) {
+                                  params.append("region", clickedPressureComparisonCell.region);
+                                }
+                                if (schemeFilter !== "all") {
+                                  params.append("filterType", schemeFilter);
+                                }
+                                if (schemeFilter === "fully_completed") {
+                                  params.append("fullyCompleted", "true");
+                                }
                                 window.open(
-                                  `/api/pressure/overall-region-comparison/details-export/${clickedPressureComparisonCell.category}?region=${encodeURIComponent(clickedPressureComparisonCell.region)}`,
+                                  `/api/pressure/overall-region-comparison/details-export/${clickedPressureComparisonCell.category}?${params.toString()}`,
                                   "_blank",
                                 );
                               }}
