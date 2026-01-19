@@ -342,8 +342,9 @@ router.get('/history', async (req, res) => {
     try {
       let query = `
         SELECT 
-          *
-        FROM scheme_lpcd_data_history 
+          h.*, ss.dashboard_url
+        FROM scheme_lpcd_data_history h
+        LEFT JOIN scheme_status ss ON h.scheme_id = ss.scheme_id
         WHERE 1=1
       `;
 
@@ -369,15 +370,25 @@ router.get('/history', async (req, res) => {
       }
 
       if (start_date) {
-        // Convert text date like '7-Oct' to proper date for comparison
-        query += ` AND TO_DATE(data_date || '-2025', 'DD-Mon-YYYY') >= $${paramIndex}::date`;
+        // Dynamically parse date: use full date if present, otherwise append year from uploaded_at
+        query += ` AND (
+          CASE 
+            WHEN data_date ~ '^[0-9]+-[A-Za-z]+-[0-9]+$' THEN TO_DATE(data_date, 'DD-Mon-YY')
+            ELSE TO_DATE(data_date || '-' || TO_CHAR(uploaded_at, 'YYYY'), 'DD-Mon-YYYY')
+          END
+        ) >= $${paramIndex}::date`;
         queryParams.push(start_date);
         paramIndex++;
       }
 
       if (end_date) {
-        // Convert text date like '7-Oct' to proper date for comparison
-        query += ` AND TO_DATE(data_date || '-2025', 'DD-Mon-YYYY') <= $${paramIndex}::date`;
+        // Dynamically parse date: use full date if present, otherwise append year from uploaded_at
+        query += ` AND (
+          CASE 
+            WHEN data_date ~ '^[0-9]+-[A-Za-z]+-[0-9]+$' THEN TO_DATE(data_date, 'DD-Mon-YY')
+            ELSE TO_DATE(data_date || '-' || TO_CHAR(uploaded_at, 'YYYY'), 'DD-Mon-YYYY')
+          END
+        ) <= $${paramIndex}::date`;
         queryParams.push(end_date);
         paramIndex++;
       }
@@ -427,9 +438,10 @@ router.get('/export/history', async (req, res) => {
           data_date,
           water_value,
           lpcd_value,
-          dashboard_url,
+          ss.dashboard_url,
           mjp_commissioned
-        FROM scheme_lpcd_data_history 
+        FROM scheme_lpcd_data_history h
+        LEFT JOIN scheme_status ss ON h.scheme_id = ss.scheme_id
         WHERE 1=1
       `;
 
@@ -455,15 +467,25 @@ router.get('/export/history', async (req, res) => {
       }
 
       if (start_date) {
-        // Convert text date like '7-Oct' to proper date for comparison
-        query += ` AND TO_DATE(data_date || '-2025', 'DD-Mon-YYYY') >= $${paramIndex}::date`;
+        // Dynamically parse date: use full date if present, otherwise append year from uploaded_at
+        query += ` AND (
+          CASE 
+            WHEN data_date ~ '^[0-9]+-[A-Za-z]+-[0-9]+$' THEN TO_DATE(data_date, 'DD-Mon-YY')
+            ELSE TO_DATE(data_date || '-' || TO_CHAR(uploaded_at, 'YYYY'), 'DD-Mon-YYYY')
+          END
+        ) >= $${paramIndex}::date`;
         queryParams.push(start_date);
         paramIndex++;
       }
 
       if (end_date) {
-        // Convert text date like '7-Oct' to proper date for comparison
-        query += ` AND TO_DATE(data_date || '-2025', 'DD-Mon-YYYY') <= $${paramIndex}::date`;
+        // Dynamically parse date: use full date if present, otherwise append year from uploaded_at
+        query += ` AND (
+          CASE 
+            WHEN data_date ~ '^[0-9]+-[A-Za-z]+-[0-9]+$' THEN TO_DATE(data_date, 'DD-Mon-YY')
+            ELSE TO_DATE(data_date || '-' || TO_CHAR(uploaded_at, 'YYYY'), 'DD-Mon-YYYY')
+          END
+        ) <= $${paramIndex}::date`;
         queryParams.push(end_date);
         paramIndex++;
       }

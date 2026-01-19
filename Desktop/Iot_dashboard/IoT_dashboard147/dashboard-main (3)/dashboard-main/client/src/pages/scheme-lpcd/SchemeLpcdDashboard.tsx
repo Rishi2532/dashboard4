@@ -442,6 +442,9 @@ const SchemeLpcdDashboard = () => {
       filtered = filtered.filter((scheme) => {
         // Get scheme status from the map
         const status = schemeStatusMap.get(scheme.scheme_id);
+        if (commissionedFilter === "Water Supply") {
+          return status && status.water_supply === "Yes";
+        }
         return status && status.mjp_commissioned === commissionedFilter;
       });
     }
@@ -557,29 +560,20 @@ const SchemeLpcdDashboard = () => {
         break;
       case "mjpYes":
         filtered = filtered.filter((scheme) => {
-          // Get scheme status from the map
           const status = schemeStatusMap.get(scheme.scheme_id);
-          return status
-            ? status.mjp_commissioned === "Yes"
-            : scheme.mjp_commissioned === "Yes";
+          return status && status.mjp_commissioned === "Yes";
         });
         break;
       case "mjpNo":
         filtered = filtered.filter((scheme) => {
-          // Get scheme status from the map
           const status = schemeStatusMap.get(scheme.scheme_id);
-          return status
-            ? status.mjp_commissioned === "No"
-            : scheme.mjp_commissioned === "No";
+          return status && status.mjp_commissioned === "No";
         });
         break;
       case "waterSupply":
         filtered = filtered.filter((scheme) => {
-          // Get scheme status from the map
           const status = schemeStatusMap.get(scheme.scheme_id);
-          return status
-            ? status.water_supply === "Yes"
-            : scheme.water_supply === "Yes";
+          return status && status.water_supply === "Yes";
         });
         break;
     }

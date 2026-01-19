@@ -460,20 +460,20 @@ router.get("/division-sensors", async (req, res) => {
     let metricCondition;
     switch (metric) {
       case 'below02':
-        metricCondition = sql`AND pressure_value_7 IS NOT NULL AND pressure_value_7::numeric > 0 AND pressure_value_7::numeric < 0.2`;
+        metricCondition = sql`AND pd.pressure_value_7 IS NOT NULL AND pd.pressure_value_7::numeric > 0 AND pd.pressure_value_7::numeric < 0.2`;
         break;
       case 'optimal':
-        metricCondition = sql`AND pressure_value_7 IS NOT NULL AND pressure_value_7::numeric >= 0.2 AND pressure_value_7::numeric <= 0.7`;
+        metricCondition = sql`AND pd.pressure_value_7 IS NOT NULL AND pd.pressure_value_7::numeric >= 0.2 AND pd.pressure_value_7::numeric <= 0.7`;
         break;
       case 'above07':
-        metricCondition = sql`AND pressure_value_7 IS NOT NULL AND pressure_value_7::numeric > 0.7`;
+        metricCondition = sql`AND pd.pressure_value_7 IS NOT NULL AND pd.pressure_value_7::numeric > 0.7`;
         break;
       default:
         metricCondition = sql``;
     }
     
     const regionCondition = region && region !== 'All Regions' 
-      ? sql`AND LOWER(region) = LOWER(${region})` 
+      ? sql`AND LOWER(pd.region) = LOWER(${region})` 
       : sql``;
     
     
@@ -486,28 +486,29 @@ router.get("/division-sensors", async (req, res) => {
       } else {
          const ids = filteredSchemeIds;
          const inClause = ids.map(id => `'${id}'`).join(',');
-         schemeIdCondition = sql.raw(`AND scheme_id IN (${inClause})`);
+         schemeIdCondition = sql.raw(`AND pd.scheme_id IN (${inClause})`);
       }
     }
     const result = await db.execute(sql`
       SELECT 
-        region,
-        circle,
-        division,
-        sub_division,
-        block,
-        scheme_id,
-        scheme_name,
-        village_name,
-        esr_name,
-        pressure_value_7 as latest_pressure_value,
-        pressure_date_day_7 as latest_pressure_date
-      FROM pressure_data
-      WHERE LOWER(division) = LOWER(${division})
+        pd.region,
+        pd.circle,
+        pd.division,
+        pd.sub_division,
+        pd.block,
+        pd.scheme_id,
+        pd.scheme_name,
+        pd.village_name,
+        pd.esr_name,
+        pd.pressure_value_7 as latest_pressure_value,
+        pd.pressure_date_day_7 as latest_pressure_date,
+        (SELECT dashboard_url FROM pressure_history ph WHERE ph.scheme_id = pd.scheme_id AND ph.esr_name = pd.esr_name AND ph.dashboard_url IS NOT NULL ORDER BY ph.uploaded_at DESC LIMIT 1) as dashboard_url
+      FROM pressure_data pd
+      WHERE LOWER(pd.division) = LOWER(${division})
       ${regionCondition}
       ${schemeIdCondition}
       ${metricCondition}
-      ORDER BY region, division, village_name
+      ORDER BY pd.region, pd.division, pd.village_name
     `);
     
     res.json({
@@ -545,20 +546,20 @@ router.get("/division-sensors-export", async (req, res) => {
     let metricCondition;
     switch (metric) {
       case 'below02':
-        metricCondition = sql`AND pressure_value_7 IS NOT NULL AND pressure_value_7::numeric > 0 AND pressure_value_7::numeric < 0.2`;
+        metricCondition = sql`AND pd.pressure_value_7 IS NOT NULL AND pd.pressure_value_7::numeric > 0 AND pd.pressure_value_7::numeric < 0.2`;
         break;
       case 'optimal':
-        metricCondition = sql`AND pressure_value_7 IS NOT NULL AND pressure_value_7::numeric >= 0.2 AND pressure_value_7::numeric <= 0.7`;
+        metricCondition = sql`AND pd.pressure_value_7 IS NOT NULL AND pd.pressure_value_7::numeric >= 0.2 AND pd.pressure_value_7::numeric <= 0.7`;
         break;
       case 'above07':
-        metricCondition = sql`AND pressure_value_7 IS NOT NULL AND pressure_value_7::numeric > 0.7`;
+        metricCondition = sql`AND pd.pressure_value_7 IS NOT NULL AND pd.pressure_value_7::numeric > 0.7`;
         break;
       default:
         metricCondition = sql``;
     }
     
     const regionCondition = region && region !== 'All Regions' 
-      ? sql`AND LOWER(region) = LOWER(${region})` 
+      ? sql`AND LOWER(pd.region) = LOWER(${region})` 
       : sql``;
     
     
@@ -571,28 +572,29 @@ router.get("/division-sensors-export", async (req, res) => {
       } else {
          const ids = filteredSchemeIds;
          const inClause = ids.map(id => `'${id}'`).join(',');
-         schemeIdCondition = sql.raw(`AND scheme_id IN (${inClause})`);
+         schemeIdCondition = sql.raw(`AND pd.scheme_id IN (${inClause})`);
       }
     }
     const result = await db.execute(sql`
       SELECT 
-        region,
-        circle,
-        division,
-        sub_division,
-        block,
-        scheme_id,
-        scheme_name,
-        village_name,
-        esr_name,
-        pressure_value_7,
-        pressure_date_day_7
-      FROM pressure_data
-      WHERE LOWER(division) = LOWER(${division})
+        pd.region,
+        pd.circle,
+        pd.division,
+        pd.sub_division,
+        pd.block,
+        pd.scheme_id,
+        pd.scheme_name,
+        pd.village_name,
+        pd.esr_name,
+        pd.pressure_value_7,
+        pd.pressure_date_day_7,
+        (SELECT dashboard_url FROM pressure_history ph WHERE ph.scheme_id = pd.scheme_id AND ph.esr_name = pd.esr_name AND ph.dashboard_url IS NOT NULL ORDER BY ph.uploaded_at DESC LIMIT 1) as dashboard_url
+      FROM pressure_data pd
+      WHERE LOWER(pd.division) = LOWER(${division})
       ${regionCondition}
       ${schemeIdCondition}
       ${metricCondition}
-      ORDER BY region, division, village_name
+      ORDER BY pd.region, pd.division, pd.village_name
     `);
     
     const data = (result.rows || []).map((row: any) => ({
@@ -607,6 +609,7 @@ router.get("/division-sensors-export", async (req, res) => {
       'ESR Name': row.esr_name,
       'Pressure Value (bar)': row.pressure_value_7 !== null ? Number(row.pressure_value_7).toFixed(2) : 'N/A',
       'Pressure Date': row.pressure_date_day_7,
+      'Dashboard URL': row.dashboard_url || 'N/A'
     }));
 
     // ExcelJS is already imported at top of file
@@ -750,9 +753,51 @@ router.get(["/day-wise-sensors/:metric/:days", "/day-wise-sensors"], async (req,
       fullyCompletedSchemeIds
     );
 
+    // Enrich with dashboard_url
+    if (sensors.length > 0) {
+      const schemeIds = sensors.map((s: any) => s.scheme_id).filter((id: string) => id);
+      if (schemeIds.length > 0) {
+        // Fetch dashboard URLs for these schemes
+        // Using distinct to avoid duplicates if multiple entries exist
+        const urlMap = new Map();
+        
+        // Chunk the IDs to avoid query param limits if there are many
+        const chunkSize = 200;
+        for (let i = 0; i < schemeIds.length; i += chunkSize) {
+          const chunk = schemeIds.slice(i, i + chunkSize);
+          if (chunk.length === 0) continue;
+          
+          const inClause = chunk.map((id: string) => `'${id}'`).join(',');
+          try {
+            const urlResult = await db.execute(sql.raw(`
+              SELECT DISTINCT scheme_id, dashboard_url 
+              FROM scheme_status 
+              WHERE scheme_id IN (${inClause})
+            `));
+            
+            urlResult.rows.forEach((row: any) => {
+              if (row.dashboard_url) {
+                urlMap.set(row.scheme_id, row.dashboard_url);
+              }
+            });
+          } catch (err) {
+            console.error("Error fetching dashboard URLs:", err);
+            // Continue without URLs if this fails
+          }
+        }
+        
+        // Add dashboard_url to sensors
+        sensors.forEach((sensor: any) => {
+          if (urlMap.has(sensor.scheme_id)) {
+            (sensor as any).dashboard_url = urlMap.get(sensor.scheme_id);
+          }
+        });
+      }
+    }
+
     res.json({
       success: true,
-      data: sensors.map(row => ({
+      data: sensors.map((row: any) => ({
         ...row,
         // Ensure numeric values for frontend
         latest_pressure_value: row.latest_pressure_value !== null ? Number(row.latest_pressure_value) : null,
@@ -842,6 +887,7 @@ router.get(["/day-wise-sensors-export/:metric/:days", "/day-wise-sensors-export"
       'Consecutive Days': Number(row.consecutive_days) || 0,
       'Pressure Value (bar)': row.latest_pressure_value !== null ? Number(row.latest_pressure_value).toFixed(2) : 'N/A',
       'Pressure Date': row.latest_pressure_date,
+      'Dashboard Link': row.dashboard_url || 'N/A',
     }));
 
     // ExcelJS is already imported at top of file
@@ -1384,7 +1430,8 @@ router.get("/overall-region-comparison/details/:category", async (req, res) => {
             cs.village_name,
             cs.esr_name,
             cs.pressure_status,
-            cs.pressure_last_seen
+            cs.pressure_last_seen,
+            (SELECT dashboard_url FROM pressure_history ph WHERE ph.scheme_id = cs.scheme_id AND ph.esr_name = cs.esr_name AND ph.dashboard_url IS NOT NULL ORDER BY ph.uploaded_at DESC LIMIT 1) as dashboard_url
           FROM communication_status cs
           WHERE cs.pressure_connected = 'Connected'
             AND cs.pressure_status = 'Offline'
@@ -1396,10 +1443,36 @@ router.get("/overall-region-comparison/details/:category", async (req, res) => {
         return res.json({
           success: true,
           data: offlineResult.rows,
-          count: offlineResult.rows.length,
-          category,
-          region: region || 'All Regions'
+          count: offlineResult.rows.length
         });
+
+      case 'all_sensors':
+        const allSensorsQuery = sql`
+            SELECT 
+              pd.region,
+              pd.circle,
+              pd.division,
+              pd.sub_division,
+              pd.block,
+              pd.scheme_id,
+              pd.scheme_name,
+              pd.village_name,
+              pd.esr_name,
+              pd.pressure_value_7 as pressure_value,
+              (SELECT dashboard_url FROM pressure_history ph WHERE ph.scheme_id = pd.scheme_id AND ph.esr_name = pd.esr_name AND ph.dashboard_url IS NOT NULL ORDER BY ph.uploaded_at DESC LIMIT 1) as dashboard_url
+            FROM pressure_data pd
+            WHERE pd.region IS NOT NULL
+            ${regionFilter}
+            ${schemeIdFilter}
+            ORDER BY pd.region, pd.division, pd.village_name
+          `;
+        const allSensorsResult = await db.execute(allSensorsQuery);
+        return res.json({
+          success: true,
+          data: allSensorsResult.rows,
+          count: allSensorsResult.rows.length
+        });
+
       case 'below_0_2':
         categoryCondition = sql`AND pd.pressure_value_7 IS NOT NULL AND pd.pressure_value_7 < 0.2`;
         break;
@@ -1428,6 +1501,25 @@ router.get("/overall-region-comparison/details/:category", async (req, res) => {
           AND pd.pressure_value_4 > 0.7 AND pd.pressure_value_5 > 0.7 AND pd.pressure_value_6 > 0.7 
           AND pd.pressure_value_7 > 0.7`;
         break;
+      case 'consistent_all':
+        categoryCondition = sql`AND (
+          (pd.pressure_value_1 < 0.2 AND pd.pressure_value_2 < 0.2 AND pd.pressure_value_3 < 0.2 
+           AND pd.pressure_value_4 < 0.2 AND pd.pressure_value_5 < 0.2 AND pd.pressure_value_6 < 0.2 
+           AND pd.pressure_value_7 < 0.2)
+          OR
+          (pd.pressure_value_1 >= 0.2 AND pd.pressure_value_1 <= 0.7 
+           AND pd.pressure_value_2 >= 0.2 AND pd.pressure_value_2 <= 0.7
+           AND pd.pressure_value_3 >= 0.2 AND pd.pressure_value_3 <= 0.7
+           AND pd.pressure_value_4 >= 0.2 AND pd.pressure_value_4 <= 0.7
+           AND pd.pressure_value_5 >= 0.2 AND pd.pressure_value_5 <= 0.7
+           AND pd.pressure_value_6 >= 0.2 AND pd.pressure_value_6 <= 0.7
+           AND pd.pressure_value_7 >= 0.2 AND pd.pressure_value_7 <= 0.7)
+          OR
+          (pd.pressure_value_1 > 0.7 AND pd.pressure_value_2 > 0.7 AND pd.pressure_value_3 > 0.7 
+           AND pd.pressure_value_4 > 0.7 AND pd.pressure_value_5 > 0.7 AND pd.pressure_value_6 > 0.7 
+           AND pd.pressure_value_7 > 0.7)
+        )`;
+        break;
       default:
         return res.status(400).json({ error: "Invalid category" });
     }
@@ -1444,7 +1536,8 @@ router.get("/overall-region-comparison/details/:category", async (req, res) => {
         pd.village_name,
         pd.esr_name,
         pd.pressure_value_7 as pressure_value,
-        pd.pressure_date_day_7 as pressure_date
+        pd.pressure_date_day_7 as pressure_date,
+        (SELECT dashboard_url FROM pressure_history ph WHERE ph.scheme_id = pd.scheme_id AND ph.esr_name = pd.esr_name AND ph.dashboard_url IS NOT NULL ORDER BY ph.uploaded_at DESC LIMIT 1) as dashboard_url
       FROM pressure_data pd
       WHERE pd.region IS NOT NULL
         ${regionFilter}
@@ -1519,7 +1612,8 @@ router.get("/overall-region-comparison/details-export/:category", async (req, re
             cs.village_name,
             cs.esr_name,
             cs.pressure_status,
-            cs.pressure_last_seen
+            cs.pressure_last_seen,
+            (SELECT dashboard_url FROM pressure_history ph WHERE ph.scheme_id = cs.scheme_id AND ph.esr_name = cs.esr_name AND ph.dashboard_url IS NOT NULL ORDER BY ph.uploaded_at DESC LIMIT 1) as dashboard_url
           FROM communication_status cs
           WHERE cs.pressure_connected = 'Connected'
             AND cs.pressure_status = 'Offline'
@@ -1558,6 +1652,9 @@ router.get("/overall-region-comparison/details-export/:category", async (req, re
           AND pd.pressure_value_4 > 0.7 AND pd.pressure_value_5 > 0.7 AND pd.pressure_value_6 > 0.7 
           AND pd.pressure_value_7 > 0.7`;
         break;
+      case 'all_sensors':
+        categoryCondition = sql``;
+        break;
       default:
         return res.status(400).json({ error: "Invalid category" });
     }
@@ -1575,7 +1672,8 @@ router.get("/overall-region-comparison/details-export/:category", async (req, re
           pd.village_name,
           pd.esr_name,
           pd.pressure_value_7,
-          pd.pressure_date_day_7
+          pd.pressure_date_day_7,
+          (SELECT dashboard_url FROM pressure_history ph WHERE ph.scheme_id = pd.scheme_id AND ph.esr_name = pd.esr_name AND ph.dashboard_url IS NOT NULL ORDER BY ph.uploaded_at DESC LIMIT 1) as dashboard_url
         FROM pressure_data pd
         WHERE pd.region IS NOT NULL
           ${regionFilter}
@@ -1601,6 +1699,7 @@ router.get("/overall-region-comparison/details-export/:category", async (req, re
         ? { 'Status': row.pressure_status, 'Last Seen': row.last_seen }
         : { 'Pressure Value (bar)': row.pressure_value_7 !== null ? Number(row.pressure_value_7).toFixed(2) : 'N/A', 'Pressure Date': row.pressure_date_day_7 }
       ),
+      'Dashboard Link': row.dashboard_url || 'N/A',
     }));
 
     // ExcelJS is already imported at top of file

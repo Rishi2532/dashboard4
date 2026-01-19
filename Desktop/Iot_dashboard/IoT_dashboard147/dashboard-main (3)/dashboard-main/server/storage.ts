@@ -3675,8 +3675,10 @@ export class PostgresStorage implements IStorage {
             cs.esr_name,
             cs.chlorine_connected,
             cs.chlorine_status,
+            cs.chlorine_status,
             cs.last_seen,
-            EXTRACT(DAY FROM (CURRENT_TIMESTAMP - cs.last_seen))::integer as consecutive_days
+            EXTRACT(DAY FROM (CURRENT_TIMESTAMP - cs.last_seen))::integer as consecutive_days,
+            (SELECT dashboard_url FROM scheme_status ss WHERE ss.scheme_id = cs.scheme_id LIMIT 1) as dashboard_url
           FROM communication_status cs
           WHERE cs.chlorine_connected = 'Connected'
             AND cs.chlorine_status = 'Offline'
@@ -3703,6 +3705,7 @@ export class PostgresStorage implements IStorage {
           chlorine_status: row.chlorine_status,
           last_seen: row.last_seen,
           consecutive_days: Number(row.consecutive_days) || 0,
+          dashboard_url: row.dashboard_url,
         }));
       } else {
         // Get sensors with consecutive chlorine readings below 0.2, above 0.5, or optimal (0.2-0.5)
@@ -3876,7 +3879,8 @@ export class PostgresStorage implements IStorage {
             cs.last_seen,
             ss.consecutive_days,
             lr.latest_chlorine_value,
-            lr.latest_chlorine_date
+            lr.latest_chlorine_date,
+            (SELECT dashboard_url FROM scheme_status stat WHERE stat.scheme_id = cs.scheme_id LIMIT 1) as dashboard_url
           FROM sensor_streaks ss
           JOIN communication_status cs ON (
             ss.scheme_id = cs.scheme_id
@@ -3910,6 +3914,7 @@ export class PostgresStorage implements IStorage {
           consecutive_days: Number(row.consecutive_days) || 0,
           latest_chlorine_value: row.latest_chlorine_value,
           latest_chlorine_date: row.latest_chlorine_date,
+          dashboard_url: row.dashboard_url,
         }));
       }
     } catch (error) {
@@ -3971,7 +3976,8 @@ export class PostgresStorage implements IStorage {
             cs.pressure_last_seen as last_seen,
             EXTRACT(DAY FROM (CURRENT_TIMESTAMP - cs.pressure_last_seen))::integer as consecutive_days,
             pd.pressure_value_7 as latest_pressure_value,
-            pd.pressure_date_day_7 as latest_pressure_date
+            pd.pressure_date_day_7 as latest_pressure_date,
+            (SELECT dashboard_url FROM scheme_status ss WHERE ss.scheme_id = cs.scheme_id LIMIT 1) as dashboard_url
           FROM communication_status cs
           LEFT JOIN pressure_data pd ON (
             cs.scheme_id = pd.scheme_id AND
@@ -4005,6 +4011,7 @@ export class PostgresStorage implements IStorage {
           consecutive_days: Number(row.consecutive_days) || 0,
           latest_pressure_value: row.latest_pressure_value,
           latest_pressure_date: row.latest_pressure_date,
+          dashboard_url: row.dashboard_url,
         }));
       } else {
         // Metrics logic (below_0_2, above_0_7, optimal_0_2_0_7)
@@ -4197,7 +4204,8 @@ export class PostgresStorage implements IStorage {
             cs.pressure_last_seen as last_seen,
             ss.consecutive_days,
             pd.pressure_value_7 as latest_pressure_value,
-            pd.pressure_date_day_7 as latest_pressure_date
+            pd.pressure_date_day_7 as latest_pressure_date,
+            (SELECT dashboard_url FROM scheme_status stat WHERE stat.scheme_id = cs.scheme_id LIMIT 1) as dashboard_url
           FROM sensor_streaks ss
           JOIN communication_status cs ON (
             ss.scheme_id = cs.scheme_id
@@ -4231,6 +4239,7 @@ export class PostgresStorage implements IStorage {
           consecutive_days: Number(row.consecutive_days) || 0,
           latest_pressure_value: row.latest_pressure_value,
           latest_pressure_date: row.latest_pressure_date,
+          dashboard_url: row.dashboard_url,
         }));
       }
     } catch (error) {

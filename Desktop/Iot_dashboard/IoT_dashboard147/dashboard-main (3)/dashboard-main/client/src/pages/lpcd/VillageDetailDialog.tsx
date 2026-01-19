@@ -102,12 +102,12 @@ const VillageDetailDialog: React.FC<VillageDetailDialogProps> = ({
             Scheme ID: {scheme.scheme_id.split('-')[0]}
           </DialogDescription>
         </DialogHeader>
-        
+
         <div className="p-6 bg-gradient-to-b from-blue-50 to-white">
           {/* Water Scheme Details Section */}
           <div className="bg-white rounded-lg shadow-sm border border-blue-100 p-4 mb-4">
             <h3 className="text-lg font-semibold mb-3 text-blue-700">Water Scheme Details</h3>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
               <div className="bg-gray-50 p-3 rounded-md">
                 <p className="text-sm text-gray-500">Region</p>
@@ -135,14 +135,14 @@ const VillageDetailDialog: React.FC<VillageDetailDialogProps> = ({
               </div>
             </div>
           </div>
-          
+
           {/* LPCD Statistics Section */}
           <div className="bg-white rounded-lg shadow-sm border border-blue-100 p-4 mb-4">
             <h3 className="text-lg font-semibold mb-3 text-blue-700">LPCD Statistics</h3>
-            
+
             {(() => {
               const { daysAbove55, daysBelow55, hasConsistentZeroSupply } = calculateLpcdCounts(scheme);
-              
+
               return (
                 <div className="flex flex-wrap gap-4">
                   <div className="flex-1 min-w-[200px] bg-green-50 p-3 rounded-md border border-green-100">
@@ -165,11 +165,11 @@ const VillageDetailDialog: React.FC<VillageDetailDialogProps> = ({
               );
             })()}
           </div>
-          
+
           {/* LPCD Values & Water Consumption Section */}
           <div className="bg-white rounded-lg shadow-sm border border-blue-100 p-4">
             <h3 className="text-lg font-semibold mb-3 text-blue-700">LPCD Values & Water Consumption (Last 7 Days)</h3>
-            
+
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
@@ -186,12 +186,12 @@ const VillageDetailDialog: React.FC<VillageDetailDialogProps> = ({
                     const dateToLpcdValue: Record<string, number | null> = {};
                     const dateToWaterValue: Record<string, number | null> = {};
                     const allDates: string[] = [];
-                    
+
                     // Process LPCD values and dates
                     for (let day = 1; day <= 7; day++) {
                       const dateField = `lpcd_date_day${day}` as keyof WaterSchemeData;
                       const valueField = `lpcd_value_day${day}` as keyof WaterSchemeData;
-                      
+
                       // Safely extract date string
                       const dateValue = scheme[dateField];
                       const dateStr = typeof dateValue === 'string' ? dateValue : '';
@@ -199,13 +199,13 @@ const VillageDetailDialog: React.FC<VillageDetailDialogProps> = ({
                       // Safely extract value 
                       const valueRaw = scheme[valueField];
                       const valueStr = valueRaw !== undefined ? String(valueRaw) : '';
-                      
+
                       if (dateStr) {
                         // Store the date
                         if (!allDates.includes(dateStr)) {
                           allDates.push(dateStr);
                         }
-                        
+
                         // Parse and store the LPCD value
                         const numValue = Number(valueStr);
                         if (valueStr && !isNaN(numValue)) {
@@ -215,26 +215,26 @@ const VillageDetailDialog: React.FC<VillageDetailDialogProps> = ({
                         }
                       }
                     }
-                    
+
                     // Process water consumption values
                     for (let day = 1; day <= 7; day++) {
                       const dateField = `water_date_day${day}` as keyof WaterSchemeData;
                       const valueField = `water_value_day${day}` as keyof WaterSchemeData;
-                      
+
                       // Safely extract date string
                       const dateValue = scheme[dateField];
                       const dateStr = typeof dateValue === 'string' ? dateValue : '';
-                      
+
                       // Safely extract value
                       const valueRaw = scheme[valueField];
                       const valueStr = valueRaw !== undefined ? String(valueRaw) : '';
-                      
+
                       if (dateStr) {
                         // Store the date if not already stored
                         if (!allDates.includes(dateStr)) {
                           allDates.push(dateStr);
                         }
-                        
+
                         // Parse and store the water consumption value for its CORRECT date
                         const numValue = Number(valueStr);
                         if (valueStr && !isNaN(numValue)) {
@@ -244,18 +244,18 @@ const VillageDetailDialog: React.FC<VillageDetailDialogProps> = ({
                         }
                       }
                     }
-                    
+
                     // Sort dates in chronological order (oldest first)
                     allDates.sort((a, b) => {
                       // Simple string comparison works for DD-MMM format
                       return a.localeCompare(b);
                     });
-                    
+
                     // Generate table rows for each date
                     return allDates.map((dateStr, index) => {
                       const lpcdValue = dateToLpcdValue[dateStr] !== undefined ? dateToLpcdValue[dateStr] : null;
                       const waterValue = dateToWaterValue[dateStr] !== undefined ? dateToWaterValue[dateStr] : null;
-                      
+
                       return (
                         <TableRow key={`date-${dateStr}-${index}`}>
                           <TableCell>{dateStr}</TableCell>

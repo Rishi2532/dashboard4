@@ -242,9 +242,8 @@ const EnhancedLpcdDashboard = () => {
       }
 
       const queryString = params.toString();
-      const url = `/api/water-scheme-data${
-        queryString ? `?${queryString}` : ""
-      }`;
+      const url = `/api/water-scheme-data${queryString ? `?${queryString}` : ""
+        }`;
 
       console.log("Fetching LPCD data with URL:", url);
       const response = await fetch(url);
@@ -1047,69 +1046,69 @@ const EnhancedLpcdDashboard = () => {
             // Water consumption values with dates as headers (only 6 days available)
             [`Water (${date1})`]:
               scheme.water_value_day1 !== null &&
-              scheme.water_value_day1 !== undefined
+                scheme.water_value_day1 !== undefined
                 ? Number(scheme.water_value_day1).toFixed(4)
                 : "N/A",
             [`Water (${date2})`]:
               scheme.water_value_day2 !== null &&
-              scheme.water_value_day2 !== undefined
+                scheme.water_value_day2 !== undefined
                 ? Number(scheme.water_value_day2).toFixed(4)
                 : "N/A",
             [`Water (${date3})`]:
               scheme.water_value_day3 !== null &&
-              scheme.water_value_day3 !== undefined
+                scheme.water_value_day3 !== undefined
                 ? Number(scheme.water_value_day3).toFixed(4)
                 : "N/A",
             [`Water (${date4})`]:
               scheme.water_value_day4 !== null &&
-              scheme.water_value_day4 !== undefined
+                scheme.water_value_day4 !== undefined
                 ? Number(scheme.water_value_day4).toFixed(4)
                 : "N/A",
             [`Water (${date5})`]:
               scheme.water_value_day5 !== null &&
-              scheme.water_value_day5 !== undefined
+                scheme.water_value_day5 !== undefined
                 ? Number(scheme.water_value_day5).toFixed(4)
                 : "N/A",
             [`Water (${date6})`]:
               scheme.water_value_day6 !== null &&
-              scheme.water_value_day6 !== undefined
+                scheme.water_value_day6 !== undefined
                 ? Number(scheme.water_value_day6).toFixed(4)
                 : "N/A",
 
             // LPCD values with dates as headers
             [`LPCD (${date1})`]:
               scheme.lpcd_value_day1 !== null &&
-              scheme.lpcd_value_day1 !== undefined
+                scheme.lpcd_value_day1 !== undefined
                 ? Number(scheme.lpcd_value_day1).toFixed(2)
                 : "N/A",
             [`LPCD (${date2})`]:
               scheme.lpcd_value_day2 !== null &&
-              scheme.lpcd_value_day2 !== undefined
+                scheme.lpcd_value_day2 !== undefined
                 ? Number(scheme.lpcd_value_day2).toFixed(2)
                 : "N/A",
             [`LPCD (${date3})`]:
               scheme.lpcd_value_day3 !== null &&
-              scheme.lpcd_value_day3 !== undefined
+                scheme.lpcd_value_day3 !== undefined
                 ? Number(scheme.lpcd_value_day3).toFixed(2)
                 : "N/A",
             [`LPCD (${date4})`]:
               scheme.lpcd_value_day4 !== null &&
-              scheme.lpcd_value_day4 !== undefined
+                scheme.lpcd_value_day4 !== undefined
                 ? Number(scheme.lpcd_value_day4).toFixed(2)
                 : "N/A",
             [`LPCD (${date5})`]:
               scheme.lpcd_value_day5 !== null &&
-              scheme.lpcd_value_day5 !== undefined
+                scheme.lpcd_value_day5 !== undefined
                 ? Number(scheme.lpcd_value_day5).toFixed(2)
                 : "N/A",
             [`LPCD (${date6})`]:
               scheme.lpcd_value_day6 !== null &&
-              scheme.lpcd_value_day6 !== undefined
+                scheme.lpcd_value_day6 !== undefined
                 ? Number(scheme.lpcd_value_day6).toFixed(2)
                 : "N/A",
             [`LPCD (${date7})`]:
               scheme.lpcd_value_day7 !== null &&
-              scheme.lpcd_value_day7 !== undefined
+                scheme.lpcd_value_day7 !== undefined
                 ? Number(scheme.lpcd_value_day7).toFixed(2)
                 : "N/A",
           };
@@ -1601,7 +1600,7 @@ const EnhancedLpcdDashboard = () => {
 
     return (
       <Dialog open={villageDetailsOpen} onOpenChange={setVillageDetailsOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] bg-gradient-to-b from-blue-50 to-white">
+        <DialogContent className="max-w-3xl max-h-[100vh] bg-gradient-to-b from-blue-50 to-white">
           <DialogHeader className="bg-white p-4 rounded-lg">
             <DialogTitle className="text-xl flex items-center justify-between">
               <div className="flex items-center space-x-2">
@@ -1667,11 +1666,10 @@ const EnhancedLpcdDashboard = () => {
                     return (
                       <div
                         key={`lpcd-day-${index + 1}`}
-                        className={`p-3 rounded-md text-center ${
-                          value !== null
+                        className={`p-3 rounded-md text-center ${value !== null
                             ? getLpcdStatusColor(value)
                             : "bg-gray-100"
-                        }`}
+                          }`}
                       >
                         <p className="text-xs opacity-80">Day {item.day}</p>
                         <p className="text-lg font-semibold">
@@ -1693,7 +1691,7 @@ const EnhancedLpcdDashboard = () => {
                   {[1, 2, 3, 4, 5, 6, 7].map((day) => {
                     const waterValue =
                       selectedVillage[
-                        `water_value_day${day}` as keyof WaterSchemeData
+                      `water_value_day${day}` as keyof WaterSchemeData
                       ];
                     const numValue =
                       waterValue !== undefined && waterValue !== null
@@ -1701,7 +1699,7 @@ const EnhancedLpcdDashboard = () => {
                         : null;
                     const dateValue =
                       selectedVillage[
-                        `water_date_day${day}` as keyof WaterSchemeData
+                      `water_date_day${day}` as keyof WaterSchemeData
                       ];
 
                     return (
@@ -1725,16 +1723,14 @@ const EnhancedLpcdDashboard = () => {
               {/* Stats */}
               <div className="grid grid-cols-3 gap-4">
                 <Card
-                  className={`${
-                    daysBelowCount > 0 ? "bg-red-50" : "bg-gray-50"
-                  } border border-red-100`}
+                  className={`${daysBelowCount > 0 ? "bg-red-50" : "bg-gray-50"
+                    } border border-red-100`}
                 >
                   <CardContent className="p-4 text-center">
                     <p className="text-sm text-gray-600">Days Below 55L LPCD</p>
                     <p
-                      className={`text-2xl font-bold ${
-                        daysBelowCount > 0 ? "text-red-600" : "text-gray-600"
-                      }`}
+                      className={`text-2xl font-bold ${daysBelowCount > 0 ? "text-red-600" : "text-gray-600"
+                        }`}
                     >
                       {daysBelowCount}
                     </p>
@@ -1742,16 +1738,14 @@ const EnhancedLpcdDashboard = () => {
                 </Card>
 
                 <Card
-                  className={`${
-                    daysAboveCount > 0 ? "bg-green-50" : "bg-gray-50"
-                  } border border-green-100`}
+                  className={`${daysAboveCount > 0 ? "bg-green-50" : "bg-gray-50"
+                    } border border-green-100`}
                 >
                   <CardContent className="p-4 text-center">
                     <p className="text-sm text-gray-600">Days Above 55L LPCD</p>
                     <p
-                      className={`text-2xl font-bold ${
-                        daysAboveCount > 0 ? "text-green-600" : "text-gray-600"
-                      }`}
+                      className={`text-2xl font-bold ${daysAboveCount > 0 ? "text-green-600" : "text-gray-600"
+                        }`}
                     >
                       {daysAboveCount}
                     </p>
@@ -1759,26 +1753,23 @@ const EnhancedLpcdDashboard = () => {
                 </Card>
 
                 <Card
-                  className={`${
-                    consistentZeroLpcd === 1 ? "bg-gray-800" : "bg-gray-50"
-                  }`}
+                  className={`${consistentZeroLpcd === 1 ? "bg-gray-800" : "bg-gray-50"
+                    }`}
                 >
                   <CardContent className="p-4 text-center">
                     <p
-                      className={`text-sm ${
-                        consistentZeroLpcd === 1
+                      className={`text-sm ${consistentZeroLpcd === 1
                           ? "text-gray-300"
                           : "text-gray-600"
-                      }`}
+                        }`}
                     >
                       Zero Water for Week
                     </p>
                     <p
-                      className={`text-2xl font-bold ${
-                        consistentZeroLpcd === 1
+                      className={`text-2xl font-bold ${consistentZeroLpcd === 1
                           ? "text-white"
                           : "text-gray-600"
-                      }`}
+                        }`}
                     >
                       {consistentZeroLpcd === 1 ? "Yes" : "No"}
                     </p>
@@ -2048,11 +2039,10 @@ const EnhancedLpcdDashboard = () => {
                   onClick={exportHistoricalData}
                   variant="default"
                   size="sm"
-                  className={`flex items-center gap-2 mt-4 md:mt-0 transition-all ${
-                    historicalRecordCount > 0
+                  className={`flex items-center gap-2 mt-4 md:mt-0 transition-all ${historicalRecordCount > 0
                       ? "bg-green-600 hover:bg-green-700 shadow-lg scale-105"
                       : "bg-blue-600 hover:bg-blue-700"
-                  }`}
+                    }`}
                   disabled={
                     isCountingRecords ||
                     isExportingHistorical ||
@@ -2393,11 +2383,10 @@ const EnhancedLpcdDashboard = () => {
                                     : 0),
                                 0,
                               );
-                              return `${
-                                noSupplyVillages.length
-                              } (Pop: ${totalPopulation.toLocaleString(
-                                "en-IN",
-                              )})`;
+                              return `${noSupplyVillages.length
+                                } (Pop: ${totalPopulation.toLocaleString(
+                                  "en-IN",
+                                )})`;
                             })()}
                           </span>
                         </CardContent>
@@ -2700,9 +2689,8 @@ const EnhancedLpcdDashboard = () => {
                                 // This ensures proper React rendering when same village exists in multiple blocks
                                 // (e.g., Shivrai village in both Gangapur and Vaijapur blocks)
                                 key={`${scheme.scheme_id}-${scheme.village_name}-${scheme.block}`}
-                                className={`village-item ${
-                                  isEven ? "bg-blue-50" : "bg-white"
-                                } hover:bg-blue-100 transition-all`}
+                                className={`village-item ${isEven ? "bg-blue-50" : "bg-white"
+                                  } hover:bg-blue-100 transition-all`}
                               >
                                 <TableCell className="font-medium border-b border-blue-200 text-center align-middle">
                                   {(page - 1) * itemsPerPage + index + 1}

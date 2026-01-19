@@ -449,7 +449,7 @@ const PressureDashboard: React.FC = () => {
         else if (schemeStatusFilter === "Partially Commissioned") backendFilter = "partially_commissioned";
         else if (schemeStatusFilter === "Connected") backendFilter = "connected";
         else if (schemeStatusFilter === "Not-Connected") backendFilter = "not_connected";
-        
+
         params.append("filterType", backendFilter);
       }
 
@@ -497,14 +497,13 @@ const PressureDashboard: React.FC = () => {
           else if (schemeStatusFilter === "Partially Commissioned") backendFilter = "partially_commissioned";
           else if (schemeStatusFilter === "Connected") backendFilter = "connected";
           else if (schemeStatusFilter === "Not-Connected") backendFilter = "not_connected";
-          
+
           params.append("filterType", backendFilter);
         }
 
         const queryString = params.toString();
-        const url = `/api/pressure/dashboard-stats${
-          queryString ? `?${queryString}` : ""
-        }`;
+        const url = `/api/pressure/dashboard-stats${queryString ? `?${queryString}` : ""
+          }`;
 
         const response = await fetch(url);
         if (!response.ok) {
@@ -569,14 +568,13 @@ const PressureDashboard: React.FC = () => {
         else if (schemeStatusFilter === "Partially Commissioned") backendFilter = "partially_commissioned";
         else if (schemeStatusFilter === "Connected") backendFilter = "connected";
         else if (schemeStatusFilter === "Not-Connected") backendFilter = "not_connected";
-        
+
         params.append("filterType", backendFilter);
       }
 
       const queryString = params.toString();
-      const url = `/api/pressure/no-water-sensors${
-        queryString ? `?${queryString}` : ""
-      }`;
+      const url = `/api/pressure/no-water-sensors${queryString ? `?${queryString}` : ""
+        }`;
 
       const response = await fetch(url);
       if (!response.ok) {
@@ -627,14 +625,13 @@ const PressureDashboard: React.FC = () => {
         else if (schemeStatusFilter === "Partially Commissioned") backendFilter = "partially_commissioned";
         else if (schemeStatusFilter === "Connected") backendFilter = "connected";
         else if (schemeStatusFilter === "Not-Connected") backendFilter = "not_connected";
-        
+
         params.append("filterType", backendFilter);
       }
 
       const queryString = params.toString();
-      const url = `/api/pressure/with-water-sensors${
-        queryString ? `?${queryString}` : ""
-      }`;
+      const url = `/api/pressure/with-water-sensors${queryString ? `?${queryString}` : ""
+        }`;
 
       const response = await fetch(url);
       if (!response.ok) {
@@ -1243,8 +1240,8 @@ const PressureDashboard: React.FC = () => {
       selectedRegion === "all"
         ? communicationStatusData
         : communicationStatusData.filter(
-            (comm) => comm.region === selectedRegion,
-          );
+          (comm) => comm.region === selectedRegion,
+        );
 
     // Use Sets to track unique ESR names to avoid double counting
     const uniqueConnectedESRs = new Set<string>();
@@ -1801,6 +1798,7 @@ const PressureDashboard: React.FC = () => {
         ...dateHeaders.map((date, idx) => `Pressure ${date}`),
         "Latest Pressure Value (bar)",
         "Status",
+        "Dashboard Link",
       ];
 
       // Add header row
@@ -1841,6 +1839,7 @@ const PressureDashboard: React.FC = () => {
             ...pressureValues,
             latestPressure !== null ? latestPressure.toFixed(2) : "No data",
             statusText,
+            item.dashboard_url || "N/A",
           ];
         });
 
@@ -2075,9 +2074,8 @@ const PressureDashboard: React.FC = () => {
               data-testid="select-mjp-status"
             >
               <SelectTrigger
-                className={`bg-white border border-blue-200 shadow-sm h-11 ${
-                  commissionedFilter === "No" ? "opacity-50" : ""
-                }`}
+                className={`bg-white border border-blue-200 shadow-sm h-11 ${commissionedFilter === "No" ? "opacity-50" : ""
+                  }`}
               >
                 <SelectValue placeholder="Scheme Status" />
               </SelectTrigger>
@@ -2152,8 +2150,7 @@ const PressureDashboard: React.FC = () => {
               onClick={() =>
                 exportToExcel(
                   filteredData,
-                  `Pressure_Data_${selectedRegion}_${selectedCardFilter}_${
-                    new Date().toISOString().split("T")[0]
+                  `Pressure_Data_${selectedRegion}_${selectedCardFilter}_${new Date().toISOString().split("T")[0]
                   }`,
                 )
               }
@@ -2302,11 +2299,10 @@ const PressureDashboard: React.FC = () => {
       <div className="grid gap-4 md:grid-cols-4 mb-6">
         {/* Connected Sensors Card */}
         <Card
-          className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-            sensorStatusFilter === "connected"
-              ? "ring-2 ring-blue-500 ring-offset-2"
-              : ""
-          } transform hover:scale-[1.02]`}
+          className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${sensorStatusFilter === "connected"
+            ? "ring-2 ring-blue-500 ring-offset-2"
+            : ""
+            } transform hover:scale-[1.02]`}
           onClick={() => handleSensorStatusClick("connected")}
         >
           <CardContent className="p-4 flex items-center">
@@ -2329,11 +2325,10 @@ const PressureDashboard: React.FC = () => {
 
         {/* Online Sensors Card */}
         <Card
-          className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-            sensorStatusFilter === "online"
-              ? "ring-2 ring-green-500 ring-offset-2"
-              : ""
-          } transform hover:scale-[1.02]`}
+          className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${sensorStatusFilter === "online"
+            ? "ring-2 ring-green-500 ring-offset-2"
+            : ""
+            } transform hover:scale-[1.02]`}
           onClick={() => handleSensorStatusClick("online")}
         >
           <CardContent className="p-4 flex items-center">
@@ -2356,11 +2351,10 @@ const PressureDashboard: React.FC = () => {
 
         {/* Offline Sensors Card */}
         <Card
-          className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-            sensorStatusFilter === "offline"
-              ? "ring-2 ring-orange-500 ring-offset-2"
-              : ""
-          } transform hover:scale-[1.02]`}
+          className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${sensorStatusFilter === "offline"
+            ? "ring-2 ring-orange-500 ring-offset-2"
+            : ""
+            } transform hover:scale-[1.02]`}
           onClick={() => handleSensorStatusClick("offline")}
         >
           <CardContent className="p-4 flex items-center">
@@ -2383,11 +2377,10 @@ const PressureDashboard: React.FC = () => {
 
         {/* No Water Sensors Card */}
         <Card
-          className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-            sensorStatusFilter === "noWater"
-              ? "ring-2 ring-red-500 ring-offset-2"
-              : ""
-          } transform hover:scale-[1.02]`}
+          className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${sensorStatusFilter === "noWater"
+            ? "ring-2 ring-red-500 ring-offset-2"
+            : ""
+            } transform hover:scale-[1.02]`}
           onClick={() => handleSensorStatusClick("noWater")}
         >
           <CardContent className="p-4 flex items-center">
@@ -2410,11 +2403,10 @@ const PressureDashboard: React.FC = () => {
 
         {/* Sensors with Water Card */}
         <Card
-          className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-            sensorStatusFilter === "withWater"
-              ? "ring-2 ring-blue-500 ring-offset-2"
-              : ""
-          } transform hover:scale-[1.02]`}
+          className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${sensorStatusFilter === "withWater"
+            ? "ring-2 ring-blue-500 ring-offset-2"
+            : ""
+            } transform hover:scale-[1.02]`}
           onClick={() => handleSensorStatusClick("withWater")}
         >
           <CardContent className="p-4 flex items-center">
@@ -2464,12 +2456,11 @@ const PressureDashboard: React.FC = () => {
             <div className="grid gap-4 mb-4">
               {/* Total With Water - Now Clickable */}
               <div
-                className={`cursor-pointer text-center p-4 bg-blue-50 rounded-lg border border-blue-200 hover:shadow-lg transition-all duration-200 ${
-                  sensorStatusFilter === "withWater" &&
+                className={`cursor-pointer text-center p-4 bg-blue-50 rounded-lg border border-blue-200 hover:shadow-lg transition-all duration-200 ${sensorStatusFilter === "withWater" &&
                   selectedWithWaterFilter === "all"
-                    ? "ring-2 ring-blue-500 ring-offset-2"
-                    : ""
-                } transform hover:scale-[1.01]`}
+                  ? "ring-2 ring-blue-500 ring-offset-2"
+                  : ""
+                  } transform hover:scale-[1.01]`}
                 onClick={() => handleTotalCardClick("withWater")}
               >
                 <p className="text-3xl font-bold text-blue-600">
@@ -2498,11 +2489,10 @@ const PressureDashboard: React.FC = () => {
             <div className="grid gap-3">
               {/* Below Range Card - With Water */}
               <Card
-                className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-                  selectedWithWaterFilter === "below_0.2"
-                    ? "ring-2 ring-red-500 ring-offset-2"
-                    : ""
-                } transform hover:scale-[1.01]`}
+                className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${selectedWithWaterFilter === "below_0.2"
+                  ? "ring-2 ring-red-500 ring-offset-2"
+                  : ""
+                  } transform hover:scale-[1.01]`}
                 onClick={() => handleWithWaterCardClick("below_0.2")}
               >
                 <CardContent className="p-4 flex items-center">
@@ -2523,11 +2513,10 @@ const PressureDashboard: React.FC = () => {
 
               {/* Optimal Range Card - With Water */}
               <Card
-                className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-                  selectedWithWaterFilter === "between_0.2_0.7"
-                    ? "ring-2 ring-green-500 ring-offset-2"
-                    : ""
-                } transform hover:scale-[1.01]`}
+                className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${selectedWithWaterFilter === "between_0.2_0.7"
+                  ? "ring-2 ring-green-500 ring-offset-2"
+                  : ""
+                  } transform hover:scale-[1.01]`}
                 onClick={() => handleWithWaterCardClick("between_0.2_0.7")}
               >
                 <CardContent className="p-4 flex items-center">
@@ -2550,11 +2539,10 @@ const PressureDashboard: React.FC = () => {
 
               {/* Above Range Card - With Water */}
               <Card
-                className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-                  selectedWithWaterFilter === "above_0.7"
-                    ? "ring-2 ring-orange-500 ring-offset-2"
-                    : ""
-                } transform hover:scale-[1.01]`}
+                className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${selectedWithWaterFilter === "above_0.7"
+                  ? "ring-2 ring-orange-500 ring-offset-2"
+                  : ""
+                  } transform hover:scale-[1.01]`}
                 onClick={() => handleWithWaterCardClick("above_0.7")}
               >
                 <CardContent className="p-4 flex items-center">
@@ -2625,12 +2613,11 @@ const PressureDashboard: React.FC = () => {
             <div className="grid gap-4 mb-4">
               {/* Total No Water - Now Clickable */}
               <div
-                className={`cursor-pointer text-center p-4 bg-red-50 rounded-lg border border-red-200 hover:shadow-lg transition-all duration-200 ${
-                  sensorStatusFilter === "noWater" &&
+                className={`cursor-pointer text-center p-4 bg-red-50 rounded-lg border border-red-200 hover:shadow-lg transition-all duration-200 ${sensorStatusFilter === "noWater" &&
                   selectedWithoutWaterFilter === "all"
-                    ? "ring-2 ring-red-500 ring-offset-2"
-                    : ""
-                } transform hover:scale-[1.01]`}
+                  ? "ring-2 ring-red-500 ring-offset-2"
+                  : ""
+                  } transform hover:scale-[1.01]`}
                 onClick={() => handleTotalCardClick("noWater")}
               >
                 <p className="text-3xl font-bold text-red-600">
@@ -2644,11 +2631,10 @@ const PressureDashboard: React.FC = () => {
             <div className="grid gap-3">
               {/* Below Range Card - No Water */}
               <Card
-                className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-                  selectedWithoutWaterFilter === "below_0.2"
-                    ? "ring-2 ring-red-500 ring-offset-2"
-                    : ""
-                } transform hover:scale-[1.01]`}
+                className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${selectedWithoutWaterFilter === "below_0.2"
+                  ? "ring-2 ring-red-500 ring-offset-2"
+                  : ""
+                  } transform hover:scale-[1.01]`}
                 onClick={() => handleWithoutWaterCardClick("below_0.2")}
               >
                 <CardContent className="p-4 flex items-center">
@@ -2669,11 +2655,10 @@ const PressureDashboard: React.FC = () => {
 
               {/* Optimal Range Card - No Water */}
               <Card
-                className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-                  selectedWithoutWaterFilter === "between_0.2_0.7"
-                    ? "ring-2 ring-green-500 ring-offset-2"
-                    : ""
-                } transform hover:scale-[1.01]`}
+                className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${selectedWithoutWaterFilter === "between_0.2_0.7"
+                  ? "ring-2 ring-green-500 ring-offset-2"
+                  : ""
+                  } transform hover:scale-[1.01]`}
                 onClick={() => handleWithoutWaterCardClick("between_0.2_0.7")}
               >
                 <CardContent className="p-4 flex items-center">
@@ -2696,11 +2681,10 @@ const PressureDashboard: React.FC = () => {
 
               {/* Above Range Card - No Water */}
               <Card
-                className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-                  selectedWithoutWaterFilter === "above_0.7"
-                    ? "ring-2 ring-orange-500 ring-offset-2"
-                    : ""
-                } transform hover:scale-[1.01]`}
+                className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${selectedWithoutWaterFilter === "above_0.7"
+                  ? "ring-2 ring-orange-500 ring-offset-2"
+                  : ""
+                  } transform hover:scale-[1.01]`}
                 onClick={() => handleWithoutWaterCardClick("above_0.7")}
               >
                 <CardContent className="p-4 flex items-center">
@@ -2772,11 +2756,10 @@ const PressureDashboard: React.FC = () => {
           <div className="grid gap-4 md:grid-cols-5">
             {/* Consistent Zero Card */}
             <Card
-              className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-                selectedCardFilter === "consistent_zero"
-                  ? "ring-2 ring-gray-500 ring-offset-2"
-                  : ""
-              } transform hover:scale-[1.01]`}
+              className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${selectedCardFilter === "consistent_zero"
+                ? "ring-2 ring-gray-500 ring-offset-2"
+                : ""
+                } transform hover:scale-[1.01]`}
               onClick={() => handleCardClick("consistent_zero")}
             >
               <CardContent className="p-4 flex items-center">
@@ -2801,11 +2784,10 @@ const PressureDashboard: React.FC = () => {
 
             {/* Consistent Below Range Card */}
             <Card
-              className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-                selectedCardFilter === "consistent_below"
-                  ? "ring-2 ring-red-500 ring-offset-2"
-                  : ""
-              } transform hover:scale-[1.01]`}
+              className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${selectedCardFilter === "consistent_below"
+                ? "ring-2 ring-red-500 ring-offset-2"
+                : ""
+                } transform hover:scale-[1.01]`}
               onClick={() => handleCardClick("consistent_below")}
             >
               <CardContent className="p-4 flex items-center">
@@ -2828,11 +2810,10 @@ const PressureDashboard: React.FC = () => {
 
             {/* Consistent Optimal Range Card */}
             <Card
-              className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-                selectedCardFilter === "consistent_optimal"
-                  ? "ring-2 ring-green-500 ring-offset-2"
-                  : ""
-              } transform hover:scale-[1.01]`}
+              className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${selectedCardFilter === "consistent_optimal"
+                ? "ring-2 ring-green-500 ring-offset-2"
+                : ""
+                } transform hover:scale-[1.01]`}
               onClick={() => handleCardClick("consistent_optimal")}
             >
               <CardContent className="p-4 flex items-center">
@@ -2855,11 +2836,10 @@ const PressureDashboard: React.FC = () => {
 
             {/* Consistent Above Range Card */}
             <Card
-              className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-                selectedCardFilter === "consistent_above"
-                  ? "ring-2 ring-orange-500 ring-offset-2"
-                  : ""
-              } transform hover:scale-[1.01]`}
+              className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${selectedCardFilter === "consistent_above"
+                ? "ring-2 ring-orange-500 ring-offset-2"
+                : ""
+                } transform hover:scale-[1.01]`}
               onClick={() => handleCardClick("consistent_above")}
             >
               <CardContent className="p-4 flex items-center">
@@ -2882,11 +2862,10 @@ const PressureDashboard: React.FC = () => {
 
             {/* Show All Sensors */}
             <Card
-              className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${
-                selectedCardFilter === "all"
-                  ? "ring-2 ring-blue-500 ring-offset-2"
-                  : ""
-              } transform hover:scale-[1.01]`}
+              className={`cursor-pointer hover:shadow-lg transition-all duration-200 ${selectedCardFilter === "all"
+                ? "ring-2 ring-blue-500 ring-offset-2"
+                : ""
+                } transform hover:scale-[1.01]`}
               onClick={() => handleCardClick("all")}
             >
               <CardContent className="p-4 flex items-center">
@@ -3067,9 +3046,8 @@ const PressureDashboard: React.FC = () => {
                         <div className="flex items-center">
                           {statusInfo.icon && statusInfo.icon}
                           <span
-                            className={`ml-1 ${
-                              statusInfo.textColor || "text-gray-500"
-                            }`}
+                            className={`ml-1 ${statusInfo.textColor || "text-gray-500"
+                              }`}
                           >
                             {statusInfo.statusText}
                           </span>
@@ -3254,7 +3232,7 @@ const PressureDashboard: React.FC = () => {
                                       {[1, 2, 3, 4, 5, 6, 7].map((day) => {
                                         const value =
                                           selectedESR[
-                                            `pressure_value_${day}` as keyof PressureData
+                                          `pressure_value_${day}` as keyof PressureData
                                           ];
                                         const numValue =
                                           value !== undefined && value !== null
@@ -3262,7 +3240,7 @@ const PressureDashboard: React.FC = () => {
                                             : null;
                                         const dateValue =
                                           selectedESR[
-                                            `pressure_date_day_${day}` as keyof PressureData
+                                          `pressure_date_day_${day}` as keyof PressureData
                                           ];
                                         const { className: dayClassName } =
                                           getPressureStatusInfo(numValue);
@@ -3331,11 +3309,11 @@ const PressureDashboard: React.FC = () => {
                                             for (let day = 1; day <= 7; day++) {
                                               const value =
                                                 selectedESR[
-                                                  `pressure_value_${day}` as keyof PressureData
+                                                `pressure_value_${day}` as keyof PressureData
                                                 ];
                                               const numValue =
                                                 value !== undefined &&
-                                                value !== null
+                                                  value !== null
                                                   ? Number(value)
                                                   : null;
                                               if (
@@ -3360,11 +3338,11 @@ const PressureDashboard: React.FC = () => {
                                             for (let day = 1; day <= 7; day++) {
                                               const value =
                                                 selectedESR[
-                                                  `pressure_value_${day}` as keyof PressureData
+                                                `pressure_value_${day}` as keyof PressureData
                                                 ];
                                               const numValue =
                                                 value !== undefined &&
-                                                value !== null
+                                                  value !== null
                                                   ? Number(value)
                                                   : null;
                                               if (
@@ -3389,11 +3367,11 @@ const PressureDashboard: React.FC = () => {
                                             for (let day = 1; day <= 7; day++) {
                                               const value =
                                                 selectedESR[
-                                                  `pressure_value_${day}` as keyof PressureData
+                                                `pressure_value_${day}` as keyof PressureData
                                                 ];
                                               const numValue =
                                                 value !== undefined &&
-                                                value !== null
+                                                  value !== null
                                                   ? Number(value)
                                                   : null;
                                               if (
@@ -3417,11 +3395,11 @@ const PressureDashboard: React.FC = () => {
                                             for (let day = 1; day <= 7; day++) {
                                               const value =
                                                 selectedESR[
-                                                  `pressure_value_${day}` as keyof PressureData
+                                                `pressure_value_${day}` as keyof PressureData
                                                 ];
                                               const numValue =
                                                 value !== undefined &&
-                                                value !== null
+                                                  value !== null
                                                   ? Number(value)
                                                   : null;
                                               if (numValue === 0) {

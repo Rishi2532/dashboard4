@@ -51,20 +51,20 @@ export default function SchemeDetailsModal({
     setCurrentScheme(scheme);
     if (scheme) {
       console.log("SchemeDetailsModal - Scheme updated:", scheme.scheme_name);
-      
+
       // If we have a block in the scheme, set it as the initial selected block
       if (scheme.block) {
         setSelectedBlock(scheme.block);
       }
-      
+
       // First check if there are multiple blocks
       const checkBlocks = async () => {
         try {
           console.log("Checking blocks for scheme:", scheme.scheme_name);
           const hasMultipleBlocks = await fetchBlocks(scheme.scheme_name);
-          
+
           console.log("hasMultipleBlocks result:", hasMultipleBlocks, "for scheme:", scheme.scheme_name);
-          
+
           if (hasMultipleBlocks) {
             // If there are multiple blocks, default to showing the aggregate view
             console.log("Setting to All Blocks view for:", scheme.scheme_name);
@@ -108,7 +108,7 @@ export default function SchemeDetailsModal({
       if (response.ok) {
         const blocksData = await response.json();
         console.log("Fetched blocks for scheme:", schemeName, blocksData);
-        
+
         // Filter out any empty or null blocks
         const validBlocks = blocksData.filter((block: string) => block && block.trim() !== '');
         setBlocks(validBlocks);
@@ -199,13 +199,13 @@ export default function SchemeDetailsModal({
         await fetchAggregatedData(scheme.scheme_name);
         return; // Exit early as fetchAggregatedData handles all the state updates
       }
-      
+
       // For specific blocks, use the by-name endpoint
       console.log(`Fetching data for specific block ${blockValue} for scheme:`, scheme.scheme_name);
       const response = await fetch(
         `/api/schemes/by-name/${encodeURIComponent(scheme.scheme_name)}?block=${encodeURIComponent(blockValue)}`,
       );
-      
+
       if (response.ok) {
         const schemeData = await response.json();
         console.log("Fetched scheme for block:", blockValue, schemeData);
@@ -259,7 +259,7 @@ export default function SchemeDetailsModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-3xl bg-white border-2 border-blue-100 rounded-xl max-h-[90vh] overflow-y-auto mt-16">
+      <DialogContent className="sm:max-w-3xl bg-white border-2 border-blue-100 rounded-xl max-h-[80vh] overflow-y-auto mt-6">
         <DialogHeader className="bg-blue-50 -mx-6 -mt-6 mb-2 px-4 py-3 rounded-t-xl border-b border-blue-100">
           <DialogTitle className="text-md font-semibold text-blue-800">
             <span className="flex items-center break-words">
@@ -328,16 +328,16 @@ export default function SchemeDetailsModal({
                     rel="noopener noreferrer"
                   >
                     <h4 className="text-xs font-medium text-blue-500 hover:underline cursor-pointer flex items-center">
-                      <svg 
-                        xmlns="http://www.w3.org/2000/svg" 
-                        width="14" 
-                        height="14" 
-                        viewBox="0 0 24 24" 
-                        fill="none" 
-                        stroke="currentColor" 
-                        strokeWidth="2" 
-                        strokeLinecap="round" 
-                        strokeLinejoin="round" 
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                         className="mr-1"
                       >
                         <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
@@ -368,8 +368,8 @@ export default function SchemeDetailsModal({
                 <h4 className="text-xs font-medium text-neutral-500">Circle</h4>
                 <p className="text-xs text-neutral-900">
                   {!currentScheme.circle ||
-                  currentScheme.circle === "Circle" ||
-                  currentScheme.circle === "N/A" ? (
+                    currentScheme.circle === "Circle" ||
+                    currentScheme.circle === "N/A" ? (
                     <span className="text-gray-400 italic">Not specified</span>
                   ) : (
                     currentScheme.circle
@@ -382,8 +382,8 @@ export default function SchemeDetailsModal({
                 </h4>
                 <p className="text-xs text-neutral-900">
                   {!currentScheme.division ||
-                  currentScheme.division === "Division" ||
-                  currentScheme.division === "N/A" ? (
+                    currentScheme.division === "Division" ||
+                    currentScheme.division === "N/A" ? (
                     <span className="text-gray-400 italic">Not specified</span>
                   ) : (
                     currentScheme.division
@@ -396,8 +396,8 @@ export default function SchemeDetailsModal({
                 </h4>
                 <p className="text-xs text-neutral-900">
                   {!currentScheme.sub_division ||
-                  currentScheme.sub_division === "Sub Division" ||
-                  currentScheme.sub_division === "N/A" ? (
+                    currentScheme.sub_division === "Sub Division" ||
+                    currentScheme.sub_division === "N/A" ? (
                     <span className="text-gray-400 italic">Not specified</span>
                   ) : (
                     currentScheme.sub_division
@@ -475,13 +475,12 @@ export default function SchemeDetailsModal({
                 </h4>
                 <p className="mt-1">
                   <span
-                    className={`px-2 py-1 inline-flex items-center justify-center text-xs font-medium rounded-md ${
-                      currentScheme.scheme_functional_status === "Functional"
-                        ? "bg-green-100 text-green-800"
-                        : currentScheme.scheme_functional_status === "Non-Functional"
-                          ? "bg-red-100 text-red-800"
-                          : "bg-orange-100 text-orange-800"
-                    }`}
+                    className={`px-2 py-1 inline-flex items-center justify-center text-xs font-medium rounded-md ${currentScheme.scheme_functional_status === "Functional"
+                      ? "bg-green-100 text-green-800"
+                      : currentScheme.scheme_functional_status === "Non-Functional"
+                        ? "bg-red-100 text-red-800"
+                        : "bg-orange-100 text-orange-800"
+                      }`}
                   >
                     {currentScheme.scheme_functional_status || "Partial"}
                   </span>

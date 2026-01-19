@@ -996,8 +996,13 @@ Keywords: scheme lpcd, schemes lpcd, scheme lpcd status, lpcd of schemes, lpcd s
 1️⃣1️⃣ **AverageAbove55LpcdWidget**
 Keywords: average above 55, average lpcd above 55, average above 55 lpcd, mean lpcd above 55, avg lpcd > 55
 
-1️⃣2️⃣ **AverageBelow55LpcdWidget**
-Keywords: average below 55, average lpcd below 55, average below 55 lpcd, mean lpcd below 55, avg lpcd < 55
+1️⃣3️⃣ **Above55SchemeWidget** (SCHEME-level)
+Keywords: schemes above 55, schemes > 55, schemes greater than 55, schemes with more than 55 lpcd
+⚠️ **MUST match if**: query contains "scheme" AND "above/greater/>" 55
+
+1️⃣4️⃣ **Below55SchemeWidget** (SCHEME-level)
+Keywords: schemes below 55, schemes < 55, schemes less than 55, schemes with less than 55 lpcd
+⚠️ **MUST match if**: query contains "scheme" AND "below/less/<" 55
 
 1️⃣3️⃣ **OptimalChlorineWidget** (BASE - ONLY when "optimal" is EXPLICITLY mentioned)
 Keywords: optimal chlorine, optimal range chlorine, chlorine optimal range, chlorine in optimal range, chlorine between 0.2-0.5, chlorine between 0.2 and 0.5, chlorine 0.2-0.5, chlorine in range 0.2-0.5, optimal chlorine range, chlorine optimal, good chlorine range, chlorine 0.2 0.5, esr with optimal chlorine, esr with optimal range chlorine, esr optimal chlorine, esr optimal range chlorine

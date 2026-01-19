@@ -112,7 +112,7 @@ import {
   type ParsedQuery,
 } from "@/services/nlp-service";
 import { detectLanguageFromText, t, getResponseTemplate, Language, translateRegionName } from "@/lib/translations";
-import { translateMessageWithOpenAI, translateBotResponse } from "@/services/openai-service";
+import { translateMessageWithOpenAI, translateBotResponse, generateSQLFromText } from "@/services/openai-service";
 // Import Helpdesk integration
 import {
   detectHelpdeskIntent,
@@ -212,13 +212,13 @@ interface ChatMessage {
   // Helpdesk interactive state
   helpdeskStep?: string;
   helpdeskOptions?:
-    | any[]
-    | {
-        regions?: string[];
-        categories?: string[];
-        issues?: string[];
-        levels?: string[];
-      };
+  | any[]
+  | {
+    regions?: string[];
+    categories?: string[];
+    issues?: string[];
+    levels?: string[];
+  };
   helpdeskCollectedData?: any;
 }
 
@@ -591,15 +591,15 @@ const CustomChatbot = ({
         mr: ' सर्व प्रदेशांमध्ये'
       }
     };
-    
+
     let text = messages[messageKey]?.[language] || messages[messageKey]?.['en'] || messageKey;
-    
+
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
         text = text.replace(new RegExp(`\\{${key}\\}`, 'g'), String(value));
       });
     }
-    
+
     return text;
   };
 
@@ -622,14 +622,14 @@ const CustomChatbot = ({
     context?: string,
     delayMs: number = 50
   ): Promise<void> => {
-    const detectedLang = userQueryText 
-      ? detectLanguageFromText(userQueryText) 
+    const detectedLang = userQueryText
+      ? detectLanguageFromText(userQueryText)
       : currentQueryLanguageRef.current;
-    
+
     if (detectedLang !== 'en' && messageData.text) {
       try {
         const translatedText = await translateBotResponse(
-          messageData.text, 
+          messageData.text,
           detectedLang,
           { context: context || 'water infrastructure analysis' }
         );
@@ -639,7 +639,7 @@ const CustomChatbot = ({
         return addStreamedBotMessage(messageData, delayMs);
       }
     }
-    
+
     return addStreamedBotMessage(messageData, delayMs);
   };
 
@@ -713,7 +713,7 @@ const CustomChatbot = ({
       const streamInterval = setInterval(() => {
         if (isCancelled || wordIndex >= words.length) {
           clearInterval(streamInterval);
-          
+
           // AFTER text streaming is complete, add widget/data properties
           setChatMessages((prevMessages: ChatMessage[]) => {
             const newMessages = prevMessages.map((msg) =>
@@ -722,7 +722,7 @@ const CustomChatbot = ({
             latestMessagesRef.current = newMessages;
             return newMessages;
           });
-          
+
           resolve(); // Resolve the promise when streaming is complete
           return;
         }
@@ -741,7 +741,7 @@ const CustomChatbot = ({
 
         wordIndex++;
       }, delayMs);
-      
+
       // Note: Promise will resolve when the interval completes via the resolve() call above
     });
   };
@@ -1788,8 +1788,8 @@ const CustomChatbot = ({
 
     // Check for PDF-specific keywords including scheme/detailed report patterns
     const explicitPdfKeywords = [
-      "pdf", 
-      "smart report", 
+      "pdf",
+      "smart report",
       "download report",
       "detailed report",
       "detailed scheme report",
@@ -1819,7 +1819,7 @@ const CustomChatbot = ({
 
     // Detect metric type
     let metric: "offline" | "below_0_2" | "above_0_5" | undefined;
-    
+
     if (lowerText.includes("offline")) {
       metric = "offline";
     } else if (lowerText.match(/below\s*(0\.2|0\.20|zero point two)/i) || lowerText.includes("<0.2") || lowerText.includes("< 0.2")) {
@@ -2358,7 +2358,7 @@ const CustomChatbot = ({
               ? detectedRegions[0] === "aurangabad"
                 ? "Aurangabad"
                 : detectedRegions[0].charAt(0).toUpperCase() +
-                  detectedRegions[0].slice(1)
+                detectedRegions[0].slice(1)
               : "all";
 
           const scopeText =
@@ -2417,7 +2417,7 @@ const CustomChatbot = ({
               ? detectedRegions[0] === "aurangabad"
                 ? "Aurangabad"
                 : detectedRegions[0].charAt(0).toUpperCase() +
-                  detectedRegions[0].slice(1)
+                detectedRegions[0].slice(1)
               : "all";
 
           const scopeText =
@@ -2546,7 +2546,7 @@ const CustomChatbot = ({
               ? detectedRegions[0] === "aurangabad"
                 ? "Aurangabad"
                 : detectedRegions[0].charAt(0).toUpperCase() +
-                  detectedRegions[0].slice(1)
+                detectedRegions[0].slice(1)
               : "all";
 
           const scopeText =
@@ -2662,7 +2662,7 @@ const CustomChatbot = ({
               ? detectedRegions[0] === "aurangabad"
                 ? "Aurangabad"
                 : detectedRegions[0].charAt(0).toUpperCase() +
-                  detectedRegions[0].slice(1)
+                detectedRegions[0].slice(1)
               : "all";
 
           const scopeText =
@@ -2732,7 +2732,7 @@ const CustomChatbot = ({
               ? detectedRegions[0] === "aurangabad"
                 ? "Aurangabad"
                 : detectedRegions[0].charAt(0).toUpperCase() +
-                  detectedRegions[0].slice(1)
+                detectedRegions[0].slice(1)
               : "all";
 
           const scopeText =
@@ -2832,7 +2832,7 @@ const CustomChatbot = ({
               ? detectedRegions[0] === "aurangabad"
                 ? "Aurangabad"
                 : detectedRegions[0].charAt(0).toUpperCase() +
-                  detectedRegions[0].slice(1)
+                detectedRegions[0].slice(1)
               : "all";
 
           const scopeText =
@@ -2932,7 +2932,7 @@ const CustomChatbot = ({
               ? detectedRegions[0] === "aurangabad"
                 ? "Aurangabad"
                 : detectedRegions[0].charAt(0).toUpperCase() +
-                  detectedRegions[0].slice(1)
+                detectedRegions[0].slice(1)
               : "all";
 
           const scopeText =
@@ -3032,7 +3032,7 @@ const CustomChatbot = ({
               ? detectedRegions[0] === "aurangabad"
                 ? "Aurangabad"
                 : detectedRegions[0].charAt(0).toUpperCase() +
-                  detectedRegions[0].slice(1)
+                detectedRegions[0].slice(1)
               : "all";
 
           const scopeText =
@@ -3771,10 +3771,10 @@ const CustomChatbot = ({
 
           try {
             // Prepare metric label for display
-            const metricLabel = 
+            const metricLabel =
               dayWiseIntent.metric === "offline" ? "offline" :
-              dayWiseIntent.metric === "below_0_2" ? "below 0.2 mg/l" :
-              "above 0.5 mg/l";
+                dayWiseIntent.metric === "below_0_2" ? "below 0.2 mg/l" :
+                  "above 0.5 mg/l";
 
             const regionLabel = dayWiseIntent.region || "all regions";
 
@@ -3813,19 +3813,19 @@ const CustomChatbot = ({
             // Format the response
             const count = result.count || 0;
             const daysText = dayWiseIntent.days === 1 ? "1 day" : `${dayWiseIntent.days} consecutive days`;
-            
+
             let responseText = `📊 **Day-Wise Chlorine Sensor Analysis**\n\n`;
             responseText += `Found **${count} sensor${count !== 1 ? 's' : ''}** that ${count === 1 ? 'is' : 'are'} **${metricLabel}** for **${daysText}**`;
-            
+
             if (dayWiseIntent.region) {
               responseText += ` in **${dayWiseIntent.region}** region`;
             }
-            
+
             responseText += `.`;
 
             if (count > 0) {
               responseText += `\n\n**Summary by Region:**\n`;
-              
+
               // Group by region
               const regionCounts: Record<string, number> = {};
               result.data.forEach((sensor: any) => {
@@ -4076,23 +4076,18 @@ const CustomChatbot = ({
                       comprehensiveText += `• Circle: ${scheme.circle}\n`;
                       comprehensiveText += `• Division: ${scheme.division}\n`;
                       comprehensiveText += `• Block: ${scheme.block}\n`;
-                      comprehensiveText += `• Agency: ${
-                        scheme.agency || "null"
-                      }\n`;
-                      comprehensiveText += `• Completion Status: ${
-                        scheme.completion_status === "Fully Completed"
-                          ? "✅ Fully Completed"
-                          : "⏳ " + scheme.completion_status
-                      }\n`;
-                      comprehensiveText += `• Functional Status: ${
-                        scheme.functional_status || "Unknown"
-                      }\n`;
-                      comprehensiveText += `• MJP Commissioned: ${
-                        scheme.mjp_commissioned ? "Yes" : "No"
-                      }\n`;
-                      comprehensiveText += `• MJP Fully Completed: ${
-                        scheme.mjp_fully_completed || "N/A"
-                      }\n\n`;
+                      comprehensiveText += `• Agency: ${scheme.agency || "null"
+                        }\n`;
+                      comprehensiveText += `• Completion Status: ${scheme.completion_status === "Fully Completed"
+                        ? "✅ Fully Completed"
+                        : "⏳ " + scheme.completion_status
+                        }\n`;
+                      comprehensiveText += `• Functional Status: ${scheme.functional_status || "Unknown"
+                        }\n`;
+                      comprehensiveText += `• MJP Commissioned: ${scheme.mjp_commissioned ? "Yes" : "No"
+                        }\n`;
+                      comprehensiveText += `• MJP Fully Completed: ${scheme.mjp_fully_completed || "N/A"
+                        }\n\n`;
 
                       comprehensiveText += `🏘️ Village Infrastructure:\n`;
                       comprehensiveText += `• Villages in Scheme: ${scheme.number_of_villages}\n`;
@@ -4347,9 +4342,8 @@ const CustomChatbot = ({
                       `🏗️ **Total ESRs:** ${data.esr_summary.number_of_esr}\n` +
                       `🔗 **Connected ESRs:** ${data.esr_summary.connected_esr}\n` +
                       `❌ **Not Connected ESRs:** ${data.esr_summary.not_connected_esr}\n` +
-                      `📊 **Functional Status:** ${
-                        data.esr_summary.village_functional_status ||
-                        "Not specified"
+                      `📊 **Functional Status:** ${data.esr_summary.village_functional_status ||
+                      "Not specified"
                       }`;
 
                     await addStreamedBotMessage(
@@ -4431,12 +4425,12 @@ const CustomChatbot = ({
                   if (regionResponse.ok) {
                     const data = await regionResponse.json();
                     const detectedLang = detectLanguageFromText(text);
-                    
+
                     // Generate translated response
                     const esrTitleText = t("esr.titleForRegion", detectedLang, { region: data.identifier });
                     const locationText = t("common.location", detectedLang);
                     const totalIntegratedText = t("esr.totalIntegrated", detectedLang);
-                    
+
                     const responseText =
                       `📊 **${esrTitleText}:**\n\n` +
                       `📍 **${locationText}:** ${data.location.region}\n` +
@@ -4656,25 +4650,19 @@ const CustomChatbot = ({
 
                     data.esr_data.forEach((esr: any, index: number) => {
                       responseText +=
-                        `${index + 1}. **${
-                          esr.esr_name || `ESR ${index + 1}`
+                        `${index + 1}. **${esr.esr_name || `ESR ${index + 1}`
                         }:**\n` +
-                        `   💧 **Water Value:** ${
-                          esr.water_value_day7 || "No data"
+                        `   💧 **Water Value:** ${esr.water_value_day7 || "No data"
                         } LL\n` +
-                        `   📅 **Date:** ${
-                          esr.water_date_day7 || "Not specified"
+                        `   📅 **Date:** ${esr.water_date_day7 || "Not specified"
                         }\n` +
-                        `   🏗️ **Capacity:** ${
-                          esr.esr_capacity || "Not specified"
+                        `   🏗️ **Capacity:** ${esr.esr_capacity || "Not specified"
                         } LL\n` +
-                        `   📊 **Flow Meter:** ${
-                          esr.flow_meter_connected
-                            ? "Connected"
-                            : "Not connected"
+                        `   📊 **Flow Meter:** ${esr.flow_meter_connected
+                          ? "Connected"
+                          : "Not connected"
                         }\n` +
-                        `   🔌 **Status:** ${
-                          esr.online_status || "Unknown"
+                        `   🔌 **Status:** ${esr.online_status || "Unknown"
                         }\n\n`;
                     });
 
@@ -4946,7 +4934,7 @@ const CustomChatbot = ({
                     } else {
                       errorMessage += " Please try again.";
                     }
-                    
+
                     setChatMessages((prev) => [
                       ...prev,
                       {
@@ -4989,16 +4977,16 @@ const CustomChatbot = ({
         // BUT skip widget-intent for specific village queries like "lpcd in X" where X is not a region
         // These should be handled by the village-specific keyword handlers below
         const knownRegionsForSkip = ["nagpur", "pune", "nashik", "amravati", "konkan", "mumbai", "aurangabad", "chhatrapati sambhajinagar", "sambhajinagar"];
-        const isSpecificVillageQuery = 
-          lowerText.match(/^(lpcd|chlorine|pressure|water consumption|water)\s+(in|for)\s+[a-z]/i) && 
+        const isSpecificVillageQuery =
+          lowerText.match(/^(lpcd|chlorine|pressure|water consumption|water)\s+(in|for)\s+[a-z]/i) &&
           !knownRegionsForSkip.some(r => lowerText.includes(r)) &&
-          !lowerText.includes("scheme") && 
+          !lowerText.includes("scheme") &&
           !lowerText.includes("wss") &&
           !lowerText.includes("region") &&
           !lowerText.includes("all");
-          
+
         // Skip widget-intent for specific village queries - let keyword handlers process them
-        const widgetIntentResult = isSpecificVillageQuery 
+        const widgetIntentResult = isSpecificVillageQuery
           ? { widget: "NONE", confidence: 0 }
           : await handleWidgetIntent(text);
 
@@ -5025,14 +5013,14 @@ const CustomChatbot = ({
             // Define known regions for fallback detection
             const knownRegions = [
               "Amravati",
-              "Nagpur", 
+              "Nagpur",
               "Pune",
               "Nashik",
               "Konkan",
               "Chhatrapati Sambhajinagar",
               "Mumbai"
             ];
-            
+
             // Handle common variations and aliases for region normalization
             const regionAliases: { [key: string]: string } = {
               "aurangabad": "Chhatrapati Sambhajinagar",
@@ -5046,12 +5034,12 @@ const CustomChatbot = ({
             const isKnownRegion = (name: string | null): string | null => {
               if (!name) return null;
               const nameLower = name.toLowerCase().trim();
-              
+
               // Check aliases first
               if (regionAliases[nameLower]) {
                 return regionAliases[nameLower];
               }
-              
+
               // Check against known regions (case-insensitive)
               const matchedRegion = knownRegions.find(
                 r => r.toLowerCase() === nameLower
@@ -5436,7 +5424,7 @@ const CustomChatbot = ({
                   const result = await response.json();
                   const villages = result.data || result;
                   const detectedLang = detectLanguageFromText(text);
-                  const messageText = detectedLang === 'hi' 
+                  const messageText = detectedLang === 'hi'
                     ? `📊 55 LPCD से ऊपर औसत वाले ${villages.length} गांव मिले ${filterDescription}:`
                     : detectedLang === 'mr'
                       ? `📊 55 LPCD च्या वर सरासरी असलेले ${villages.length} गावे सापडली ${filterDescription}:`
@@ -6138,6 +6126,64 @@ const CustomChatbot = ({
                   },
                 ]);
               },
+
+              Above55SchemeWidget: async () => {
+                const params = new URLSearchParams();
+                params.append("minLpcd", "55");
+                if (selectedRegion !== "all") params.append("region", selectedRegion);
+
+                try {
+                  const response = await fetch(`/api/scheme-lpcd-data?${params.toString()}`);
+                  if (response.ok) {
+                    const schemes = await response.json();
+                    setChatMessages((prev) => [
+                      ...prev,
+                      {
+                        type: "bot",
+                        text: `📊 Found ${schemes.length} schemes with LPCD > 55 ${filterDescription}:`,
+                        widget: "above55Scheme",
+                        schemes: schemes,
+                        selectedRegion: selectedRegion,
+                        autoSpeak: fromVoice,
+                      },
+                    ]);
+                  } else {
+                    throw new Error("Failed to fetch schemes above 55 lpcd");
+                  }
+                } catch (error) {
+                  console.error("Error fetching above 55 schemes:", error);
+                  throw error;
+                }
+              },
+
+              Below55SchemeWidget: async () => {
+                const params = new URLSearchParams();
+                params.append("maxLpcd", "55");
+                if (selectedRegion !== "all") params.append("region", selectedRegion);
+
+                try {
+                  const response = await fetch(`/api/scheme-lpcd-data?${params.toString()}`);
+                  if (response.ok) {
+                    const schemes = await response.json();
+                    setChatMessages((prev) => [
+                      ...prev,
+                      {
+                        type: "bot",
+                        text: `📊 Found ${schemes.length} schemes with LPCD < 55 ${filterDescription}:`,
+                        widget: "below55Scheme",
+                        schemes: schemes,
+                        selectedRegion: selectedRegion,
+                        autoSpeak: fromVoice,
+                      },
+                    ]);
+                  } else {
+                    throw new Error("Failed to fetch schemes below 55 lpcd");
+                  }
+                } catch (error) {
+                  console.error("Error fetching below 55 schemes:", error);
+                  throw error;
+                }
+              },
             };
 
             // Execute the appropriate widget handler
@@ -6172,7 +6218,7 @@ const CustomChatbot = ({
         // Check if this looks like a village query - either has explicit "village" keyword,
         // OR has pattern like "lpcd in X on date" where X is not a region/scheme
         const hasExplicitVillageKeyword = lowerText.includes("village");
-        const hasKnownVillage = 
+        const hasKnownVillage =
           lowerText.includes("bidgaon") ||
           lowerText.includes("wadi") ||
           lowerText.includes("dhonkhed") ||
@@ -6183,14 +6229,14 @@ const CustomChatbot = ({
           lowerText.includes("pohi") ||
           lowerText.includes("gondapur") ||
           lowerText.includes("sawangi");
-        
+
         // Check for pattern like "lpcd in X on date" where X could be a village
         const villageInPatternMatch = lowerText.match(
           /(?:lpcd|water|chlorine|pressure)\s+(?:in|for)\s+([a-z]+(?:\s+[a-z]+)?)\s+(?:on|at|from|for|dated?)/i
         );
-        const hasVillageInPattern = villageInPatternMatch && villageInPatternMatch[1] && 
+        const hasVillageInPattern = villageInPatternMatch && villageInPatternMatch[1] &&
           !regions.some(r => villageInPatternMatch[1].toLowerCase().includes(r.toLowerCase()));
-        
+
         const hasVillageKeywordPrimary = hasExplicitVillageKeyword || hasKnownVillage || hasVillageInPattern;
 
         const hasDatePatternPrimary =
@@ -6211,10 +6257,10 @@ const CustomChatbot = ({
 
           // Extract village name - improved patterns to work without requiring "village" keyword
           let villageName = "";
-          
+
           // Known regions to exclude from village detection
           const knownRegions = ["nagpur", "pune", "nashik", "amravati", "konkan", "mumbai", "aurangabad", "chhatrapati sambhajinagar", "sambhajinagar"];
-          
+
           const villagePatterns = [
             /(?:in|for|from|at)\s+(\w+)\s+village/i,
             /(bidgaon|wadi|dhonkhed|pophali|chawarda|tarodi|borgaon|ambodh|ajni|betkuchi|dhanegaon|pohi|gondapur|sawangi|wanadongri)/i,
@@ -6325,9 +6371,8 @@ const CustomChatbot = ({
                 if (historicalResponse.ok) {
                   const historicalData = await historicalResponse.json();
 
-                  let historicalResponseText = `📊 **Historical ${dataType.toUpperCase()} Data for ${
-                    villageName.charAt(0).toUpperCase() + villageName.slice(1)
-                  } village on ${dateStr}:**\n\n`;
+                  let historicalResponseText = `📊 **Historical ${dataType.toUpperCase()} Data for ${villageName.charAt(0).toUpperCase() + villageName.slice(1)
+                    } village on ${dateStr}:**\n\n`;
 
                   if (dataType === "water" || dataType === "lpcd") {
                     if (historicalData && historicalData.length > 0) {
@@ -6358,13 +6403,11 @@ const CustomChatbot = ({
                         record = historicalData[0];
                       }
                       if (dataType === "water") {
-                        historicalResponseText += `💧 **Water Consumption:** ${
-                          record.water_value || "No data"
-                        } LL\n`;
+                        historicalResponseText += `💧 **Water Consumption:** ${record.water_value || "No data"
+                          } LL\n`;
                       } else {
-                        historicalResponseText += `📈 **LPCD Value:** ${
-                          record.lpcd_value || "No data"
-                        } L/person/day\n`;
+                        historicalResponseText += `📈 **LPCD Value:** ${record.lpcd_value || "No data"
+                          } L/person/day\n`;
                         if (record.lpcd_value) {
                           const status =
                             record.lpcd_value >= 55
@@ -6373,18 +6416,14 @@ const CustomChatbot = ({
                           historicalResponseText += `📋 **Status:** ${status}\n`;
                         }
                       }
-                      historicalResponseText += `👥 **Population:** ${
-                        record.population || "Not specified"
-                      }\n`;
-                      historicalResponseText += `🏗️ **Number of ESRs:** ${
-                        record.number_of_esr || "Not specified"
-                      }\n`;
-                      historicalResponseText += `📍 **Scheme:** ${
-                        record.scheme_name || "Not specified"
-                      }\n`;
-                      historicalResponseText += `🗺️ **Region:** ${
-                        record.region || "Not specified"
-                      }`;
+                      historicalResponseText += `👥 **Population:** ${record.population || "Not specified"
+                        }\n`;
+                      historicalResponseText += `🏗️ **Number of ESRs:** ${record.number_of_esr || "Not specified"
+                        }\n`;
+                      historicalResponseText += `📍 **Scheme:** ${record.scheme_name || "Not specified"
+                        }\n`;
+                      historicalResponseText += `🗺️ **Region:** ${record.region || "Not specified"
+                        }`;
                     } else {
                       historicalResponseText += `❌ No ${dataType} data found for ${villageName} village on ${dateStr}.`;
                     }
@@ -6423,9 +6462,8 @@ const CustomChatbot = ({
 
                       historicalResponseText += `**Data from ${relevantData.length} ESR(s):**\n\n`;
                       relevantData.forEach((record: any, index: number) => {
-                        historicalResponseText += `${index + 1}. **${
-                          record.esr_name || `ESR ${index + 1}`
-                        }:**\n`;
+                        historicalResponseText += `${index + 1}. **${record.esr_name || `ESR ${index + 1}`
+                          }:**\n`;
                         if (dataType === "chlorine") {
                           const chlorineValue = record.chlorine_value || 0;
                           historicalResponseText += `   🧪 **Chlorine:** ${chlorineValue} mg/L`;
@@ -6448,12 +6486,10 @@ const CustomChatbot = ({
                           }
                         }
                       });
-                      historicalResponseText += `\n📍 **Scheme:** ${
-                        relevantData[0].scheme_name || "Not specified"
-                      }`;
-                      historicalResponseText += `\n🗺️ **Region:** ${
-                        relevantData[0].region || "Not specified"
-                      }`;
+                      historicalResponseText += `\n📍 **Scheme:** ${relevantData[0].scheme_name || "Not specified"
+                        }`;
+                      historicalResponseText += `\n🗺️ **Region:** ${relevantData[0].region || "Not specified"
+                        }`;
                     } else {
                       historicalResponseText += `❌ No ${dataType} data found for ${villageName} village on ${dateStr}.`;
                     }
@@ -6503,13 +6539,13 @@ const CustomChatbot = ({
         const hasExplicitChartKeyword =
           lowerText.includes("chart") ||
           lowerText.includes("graph");
-        
+
         // Check for time-based chart keywords
         const hasTimeBasedChartKeyword =
           lowerText.includes("7 day") ||
           lowerText.includes("7-day") ||
           lowerText.includes("weekly");
-        
+
         // "analysis" only triggers chart if combined with explicit chart intent or time-based
         const hasChartKeyword =
           hasExplicitChartKeyword ||
@@ -6540,13 +6576,13 @@ const CustomChatbot = ({
         // This function extracts village names from queries like "lpcd graph of sawangi meghe"
         const getVillageNameFromChartQuery = (queryText: string): string => {
           const lowerQuery = queryText.toLowerCase();
-          
+
           // List of known regions to exclude from village matching
           const knownRegions = ["nagpur", "pune", "nashik", "amravati", "konkan", "mumbai", "aurangabad", "chhatrapati sambhajinagar", "sambhajinagar", "all", "region", "regions"];
-          
+
           // List of keywords to remove from extraction
           const removeKeywords = ["lpcd", "chart", "graph", "water consumption", "consumption", "chlorine", "pressure", "analysis", "7 day", "7-day", "weekly", "rca", "pt", "transmitter", "liter per capita", "per capita day", "show", "me", "the", "display", "get"];
-          
+
           // First check for known multi-word village names (expanded list)
           const knownMultiWordVillages = [
             "sawangi meghe", "sawangi mehe", "sawang meghe", "sawang mehe",
@@ -6554,16 +6590,16 @@ const CustomChatbot = ({
             "sawangi t point", "borgaon meghe", "borgaon t", "gondapur t",
             "ambodh t point", "ajni t point", "dhanegaon t point"
           ];
-          
+
           for (const village of knownMultiWordVillages) {
             if (lowerQuery.includes(village)) {
               console.log(`📊 Found known multi-word village: "${village}"`);
               return village;
             }
           }
-          
+
           // Patterns to extract village names (ordered by specificity)
-          const villagePatterns: Array<{pattern: RegExp, name: string}> = [
+          const villagePatterns: Array<{ pattern: RegExp, name: string }> = [
             // Pattern 1: "in/for/from/at/of [village name] village" - captures multi-word village names
             { pattern: /(?:in|for|from|at|of)\s+([a-z][a-z\s]*?)\s+village(?:\s|$)/i, name: "prep_village" },
             // Pattern 2: "[village name] village" at end
@@ -6581,25 +6617,25 @@ const CustomChatbot = ({
             // Pattern 8: Known single village names (hardcoded for reliability)
             { pattern: /(bidgaon|bidgao|wadi|dhonkhed|pophali|chawarda|tarodi|borgaon|ambodh|ajni|betkuchi|dhanegaon|sawangi|meghe|gondapur)/i, name: "known_villages" },
           ];
-          
+
           for (const { pattern, name } of villagePatterns) {
             const match = lowerQuery.match(pattern);
             if (match && match[1]) {
               let candidate = match[1].trim();
-              
+
               // Remove any keywords that might have been captured
               for (const keyword of removeKeywords) {
                 candidate = candidate.replace(new RegExp(`\\b${keyword}\\b`, 'gi'), '').trim();
               }
-              
+
               // Clean up multiple spaces
               candidate = candidate.replace(/\s+/g, ' ').trim();
-              
+
               // Skip if the candidate is a region name
               if (knownRegions.some(region => candidate.toLowerCase() === region.toLowerCase())) {
                 continue;
               }
-              
+
               // Skip if too short or contains only common words
               if (candidate.length > 1 && candidate !== "the" && candidate !== "all" && candidate !== "in") {
                 console.log(`📊 Extracted village name using pattern "${name}": "${candidate}"`);
@@ -6607,10 +6643,10 @@ const CustomChatbot = ({
               }
             }
           }
-          
+
           return "";
         };
-        
+
         // Extract village name first to determine if we have a village chart query
         const extractedVillageNameForChart = getVillageNameFromChartQuery(lowerText);
 
@@ -6643,7 +6679,7 @@ const CustomChatbot = ({
 
           // Use the extracted village name from the enhanced helper function
           let villageName = extractedVillageNameForChart;
-          
+
           // If still empty, try legacy patterns as fallback
           if (!villageName) {
             console.log("📊 No village found from helper, trying legacy patterns...");
@@ -6668,7 +6704,7 @@ const CustomChatbot = ({
             // Extract scheme_id if present in query (e.g., "in scheme 12345678")
             const schemeIdMatch = lowerText.match(/in\s+scheme\s+(\d{7,8})/i);
             const querySchemeId = schemeIdMatch ? schemeIdMatch[1] : null;
-            
+
             console.log(
               `📊 Processing village chart query: village=${villageName}, schemeId=${querySchemeId || 'none'}`,
             );
@@ -6719,7 +6755,7 @@ const CustomChatbot = ({
                     const exactMatches = responseData.filter(
                       (v: any) => v.village_name?.toLowerCase().trim() === searchName
                     );
-                    
+
                     if (exactMatches.length === 1) {
                       // Single exact match found - use it directly
                       const exactMatch = exactMatches[0];
@@ -6743,11 +6779,11 @@ const CustomChatbot = ({
                         region: v.region,
                         block: v.block
                       }));
-                      
-                      const villageList = uniqueVillages.map((v: any, i: number) => 
+
+                      const villageList = uniqueVillages.map((v: any, i: number) =>
                         `${i + 1}. ${v.name} (${v.scheme}, ${v.block}, ${v.region})`
                       ).join('\n');
-                      
+
                       setChatMessages((prev) => [
                         ...prev,
                         {
@@ -6769,11 +6805,11 @@ const CustomChatbot = ({
                         region: v.region,
                         block: v.block
                       }));
-                      
-                      const villageList = uniqueVillages.map((v: any, i: number) => 
+
+                      const villageList = uniqueVillages.map((v: any, i: number) =>
                         `${i + 1}. ${v.name} (${v.scheme}, ${v.block}, ${v.region})`
                       ).join('\n');
-                      
+
                       setChatMessages((prev) => [
                         ...prev,
                         {
@@ -6975,156 +7011,113 @@ const CustomChatbot = ({
                 summary += `• Division: ${scheme_information.division}\n`;
                 summary += `• Block: ${scheme_information.block}\n`;
                 summary += `• Agency: ${scheme_information.agency || "null"}\n`;
-                summary += `• Completion Status: ${
-                  scheme_information.completion_status === "Fully Completed"
-                    ? "✅ Fully Completed"
-                    : "🔄 " + scheme_information.completion_status
-                }\n`;
-                summary += `• Functional Status: ${
-                  scheme_information.scheme_functional_status || "Unknown"
-                }\n`;
-                summary += `• MJP Commissioned: ${
-                  scheme_information.mjp_commissioned || "Unknown"
-                }\n`;
-                summary += `• MJP Fully Completed: ${
-                  scheme_information.mjp_fully_completed || "Unknown"
-                }\n\n`;
+                summary += `• Completion Status: ${scheme_information.completion_status === "Fully Completed"
+                  ? "✅ Fully Completed"
+                  : "🔄 " + scheme_information.completion_status
+                  }\n`;
+                summary += `• Functional Status: ${scheme_information.scheme_functional_status || "Unknown"
+                  }\n`;
+                summary += `• MJP Commissioned: ${scheme_information.mjp_commissioned || "Unknown"
+                  }\n`;
+                summary += `• MJP Fully Completed: ${scheme_information.mjp_fully_completed || "Unknown"
+                  }\n\n`;
 
                 summary += `🏘️ **Village Infrastructure:**\n`;
-                summary += `• Villages in Scheme: ${
-                  scheme_information.number_of_villages || 0
-                }\n`;
-                summary += `• Villages Integrated: ${
-                  scheme_information.villages_integrated || 0
-                }\n`;
-                summary += `• Functional Villages: ${
-                  scheme_information.functional_villages || 0
-                }\n`;
-                summary += `• Fully Completed Villages: ${
-                  scheme_information.fully_completed_villages || 0
-                }\n`;
-                summary += `• Partial Villages: ${
-                  scheme_information.partial_villages || 0
-                }\n`;
-                summary += `• Non-functional Villages: ${
-                  scheme_information.non_functional_villages || 0
-                }\n\n`;
+                summary += `• Villages in Scheme: ${scheme_information.number_of_villages || 0
+                  }\n`;
+                summary += `• Villages Integrated: ${scheme_information.villages_integrated || 0
+                  }\n`;
+                summary += `• Functional Villages: ${scheme_information.functional_villages || 0
+                  }\n`;
+                summary += `• Fully Completed Villages: ${scheme_information.fully_completed_villages || 0
+                  }\n`;
+                summary += `• Partial Villages: ${scheme_information.partial_villages || 0
+                  }\n`;
+                summary += `• Non-functional Villages: ${scheme_information.non_functional_villages || 0
+                  }\n\n`;
 
                 summary += `🏗️ **ESR Infrastructure:**\n`;
-                summary += `• Total ESRs: ${
-                  scheme_information.total_esr || 0
-                }\n`;
-                summary += `• ESR Integrated: ${
-                  scheme_information.esr_integrated || 0
-                }\n`;
-                summary += `• Fully Completed ESR: ${
-                  scheme_information.fully_completed_esr || 0
-                }\n`;
-                summary += `• Balance ESR to Complete: ${
-                  scheme_information.balance_esr_to_complete || 0
-                }\n`;
-                summary += `• Flow Meters: ${
-                  scheme_information.flow_meters_connected || 0
-                }\n`;
-                summary += `• Chlorine Analyzers: ${
-                  scheme_information.chlorine_analyzers_connected || 0
-                }\n`;
-                summary += `• Pressure Transmitters: ${
-                  scheme_information.pressure_transmitters_connected || 0
-                }\n\n`;
+                summary += `• Total ESRs: ${scheme_information.total_esr || 0
+                  }\n`;
+                summary += `• ESR Integrated: ${scheme_information.esr_integrated || 0
+                  }\n`;
+                summary += `• Fully Completed ESR: ${scheme_information.fully_completed_esr || 0
+                  }\n`;
+                summary += `• Balance ESR to Complete: ${scheme_information.balance_esr_to_complete || 0
+                  }\n`;
+                summary += `• Flow Meters: ${scheme_information.flow_meters_connected || 0
+                  }\n`;
+                summary += `• Chlorine Analyzers: ${scheme_information.chlorine_analyzers_connected || 0
+                  }\n`;
+                summary += `• Pressure Transmitters: ${scheme_information.pressure_transmitters_connected || 0
+                  }\n\n`;
 
                 summary += `💧 **Water Supply Analysis:**\n`;
-                summary += `• Villages with Data: ${
-                  village_water_supply_data.total_villages_with_data || 0
-                }\n`;
-                summary += `• Villages Receiving Water: **${
-                  village_water_supply_data.villages_receiving_water || 0
-                }**\n`;
-                summary += `• Villages with No Water: **${
-                  village_water_supply_data.villages_with_no_water || 0
-                }**\n`;
-                summary += `• Villages with Consistent Water: **${
-                  village_water_supply_data.villages_consistent_water_supply ||
+                summary += `• Villages with Data: ${village_water_supply_data.total_villages_with_data || 0
+                  }\n`;
+                summary += `• Villages Receiving Water: **${village_water_supply_data.villages_receiving_water || 0
+                  }**\n`;
+                summary += `• Villages with No Water: **${village_water_supply_data.villages_with_no_water || 0
+                  }**\n`;
+                summary += `• Villages with Consistent Water: **${village_water_supply_data.villages_consistent_water_supply ||
                   0
-                }**\n`;
-                summary += `• Villages with Consistent Zero Water: ${
-                  village_water_supply_data.villages_consistent_zero_water || 0
-                }\n`;
-                summary += `• Villages Above 55 LPCD: **${
-                  village_water_supply_data.villages_above_55_lpcd || 0
-                }**\n`;
-                summary += `• Villages Below 55 LPCD: **${
-                  village_water_supply_data.villages_below_55_lpcd || 0
-                }**\n`;
-                summary += `• Villages Consistently Above 55 LPCD: ${
-                  village_water_supply_data.villages_consistently_above_55_lpcd ||
+                  }**\n`;
+                summary += `• Villages with Consistent Zero Water: ${village_water_supply_data.villages_consistent_zero_water || 0
+                  }\n`;
+                summary += `• Villages Above 55 LPCD: **${village_water_supply_data.villages_above_55_lpcd || 0
+                  }**\n`;
+                summary += `• Villages Below 55 LPCD: **${village_water_supply_data.villages_below_55_lpcd || 0
+                  }**\n`;
+                summary += `• Villages Consistently Above 55 LPCD: ${village_water_supply_data.villages_consistently_above_55_lpcd ||
                   0
-                }\n`;
-                summary += `• Villages Consistently Below 55 LPCD: ${
-                  village_water_supply_data.villages_consistently_below_55_lpcd ||
+                  }\n`;
+                summary += `• Villages Consistently Below 55 LPCD: ${village_water_supply_data.villages_consistently_below_55_lpcd ||
                   0
-                }\n`;
-                summary += `• Total Population Covered: **${
-                  village_water_supply_data.total_population_covered?.toLocaleString() ||
+                  }\n`;
+                summary += `• Total Population Covered: **${village_water_supply_data.total_population_covered?.toLocaleString() ||
                   0
-                }**\n`;
-                summary += `• Average LPCD: **${
-                  village_water_supply_data.avg_lpcd_day7?.toFixed(2) || 0
-                }**\n\n`;
+                  }**\n`;
+                summary += `• Average LPCD: **${village_water_supply_data.avg_lpcd_day7?.toFixed(2) || 0
+                  }**\n\n`;
 
                 summary += `🔬 **Sensor Performance Analysis:**\n`;
                 summary += `**Chlorine Levels (Optimal: 0.2-0.5 mg/L):**\n`;
-                summary += `• ESR with Optimal Chlorine: **${
-                  sensor_data.chlorine_sensors.optimal_range_0_2_to_0_5 || 0
-                }**\n`;
-                summary += `• ESR Below Optimal: ${
-                  sensor_data.chlorine_sensors.below_range_less_than_0_2 || 0
-                }\n`;
-                summary += `• ESR Above Optimal: ${
-                  sensor_data.chlorine_sensors.above_range_greater_than_0_5 || 0
-                }\n`;
-                summary += `• ESR with Zero Readings: ${
-                  sensor_data.chlorine_sensors.zero_readings || 0
-                }\n`;
-                summary += `• ESR Consistently Optimal: ${
-                  sensor_data.chlorine_sensors.consistent_optimal_range || 0
-                }\n`;
-                summary += `• Average Chlorine Level: ${
-                  sensor_data.chlorine_sensors.avg_chlorine_day7?.toFixed(2) ||
+                summary += `• ESR with Optimal Chlorine: **${sensor_data.chlorine_sensors.optimal_range_0_2_to_0_5 || 0
+                  }**\n`;
+                summary += `• ESR Below Optimal: ${sensor_data.chlorine_sensors.below_range_less_than_0_2 || 0
+                  }\n`;
+                summary += `• ESR Above Optimal: ${sensor_data.chlorine_sensors.above_range_greater_than_0_5 || 0
+                  }\n`;
+                summary += `• ESR with Zero Readings: ${sensor_data.chlorine_sensors.zero_readings || 0
+                  }\n`;
+                summary += `• ESR Consistently Optimal: ${sensor_data.chlorine_sensors.consistent_optimal_range || 0
+                  }\n`;
+                summary += `• Average Chlorine Level: ${sensor_data.chlorine_sensors.avg_chlorine_day7?.toFixed(2) ||
                   0
-                } mg/L\n\n`;
+                  } mg/L\n\n`;
 
                 summary += `**Pressure Levels (Optimal: 0.2-0.7 bar):**\n`;
-                summary += `• ESR with Optimal Pressure: **${
-                  sensor_data.pressure_sensors.optimal_range_0_2_to_0_7 || 0
-                }**\n`;
-                summary += `• ESR Below Optimal: ${
-                  sensor_data.pressure_sensors.below_range_less_than_0_2 || 0
-                }\n`;
-                summary += `• ESR Above Optimal: ${
-                  sensor_data.pressure_sensors.above_range_greater_than_0_7 || 0
-                }\n`;
-                summary += `• ESR with Zero Readings: ${
-                  sensor_data.pressure_sensors.zero_readings || 0
-                }\n`;
-                summary += `• ESR Consistently Optimal: ${
-                  sensor_data.pressure_sensors.consistent_optimal_range || 0
-                }\n`;
-                summary += `• Average Pressure Level: ${
-                  sensor_data.pressure_sensors.avg_pressure_day7?.toFixed(2) ||
+                summary += `• ESR with Optimal Pressure: **${sensor_data.pressure_sensors.optimal_range_0_2_to_0_7 || 0
+                  }**\n`;
+                summary += `• ESR Below Optimal: ${sensor_data.pressure_sensors.below_range_less_than_0_2 || 0
+                  }\n`;
+                summary += `• ESR Above Optimal: ${sensor_data.pressure_sensors.above_range_greater_than_0_7 || 0
+                  }\n`;
+                summary += `• ESR with Zero Readings: ${sensor_data.pressure_sensors.zero_readings || 0
+                  }\n`;
+                summary += `• ESR Consistently Optimal: ${sensor_data.pressure_sensors.consistent_optimal_range || 0
+                  }\n`;
+                summary += `• Average Pressure Level: ${sensor_data.pressure_sensors.avg_pressure_day7?.toFixed(2) ||
                   0
-                } bar\n\n`;
+                  } bar\n\n`;
 
                 summary += `📈 **Completion Summary:**\n`;
-                summary += `• Total Villages in System: ${
-                  village_completion_data.total_villages_in_system || 0
-                }\n`;
-                summary += `• Fully Completed Villages: ${
-                  village_completion_data.fully_completed_villages_count || 0
-                }\n`;
-                summary += `• Partial Villages: ${
-                  village_completion_data.partial_villages_count || 0
-                }\n`;
+                summary += `• Total Villages in System: ${village_completion_data.total_villages_in_system || 0
+                  }\n`;
+                summary += `• Fully Completed Villages: ${village_completion_data.fully_completed_villages_count || 0
+                  }\n`;
+                summary += `• Partial Villages: ${village_completion_data.partial_villages_count || 0
+                  }\n`;
 
                 // Add the comprehensive summary message
                 setChatMessages((prev) => [
@@ -7603,11 +7596,11 @@ const CustomChatbot = ({
                 detectedRegion === "aurangabad"
                   ? "Chhatrapati Sambhajinagar"
                   : detectedRegion
-                      .split(" ")
-                      .map(
-                        (word) => word.charAt(0).toUpperCase() + word.slice(1),
-                      )
-                      .join(" ");
+                    .split(" ")
+                    .map(
+                      (word) => word.charAt(0).toUpperCase() + word.slice(1),
+                    )
+                    .join(" ");
 
               try {
                 const regionResponse = await fetch("/api/regions");
@@ -8302,9 +8295,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `&region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -8537,10 +8530,10 @@ const CustomChatbot = ({
         ) {
           // CRITICAL CHECK: If a specific scheme name or ID is mentioned, 
           // treat it as COMPREHENSIVE_SCHEME_ANALYSIS, NOT as generic scheme details
-          
+
           // Check for numeric scheme ID (7-8 digits)
           const hasSchemeId = /\b(\d{7,8})\b/.test(lowerText);
-          
+
           // Check for scheme name patterns (WSS, RRWSS, VRRWSS, village names followed by wss/scheme)
           const schemeNamePatterns = [
             /\b[a-z]+\s+(tarodi|wadi|gondapur|dhonkhed|pophali|bidgaon|chawarda)\s+(wss|rrwss|vrrwss|scheme)/i,
@@ -8548,7 +8541,7 @@ const CustomChatbot = ({
             /\b[a-z]+\s+(&|and)\s+\d+\s+(villages?|vrrwss|rrwss|wss)/i,
           ];
           const hasSchemeNamePattern = schemeNamePatterns.some(pattern => pattern.test(lowerText));
-          
+
           // If scheme identifier present, skip CombinedSchemesWidget and let it fall through to enhanced interpretation
           if (hasSchemeId || hasSchemeNamePattern) {
             console.log("🔍 Scheme identifier detected with 'details' keyword - skipping CombinedSchemesWidget, routing to COMPREHENSIVE_SCHEME_ANALYSIS");
@@ -8572,9 +8565,9 @@ const CustomChatbot = ({
                 detectedRegion === "aurangabad"
                   ? "Chhatrapati Sambhajinagar"
                   : detectedRegion
-                      .split(" ")
-                      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                      .join(" ");
+                    .split(" ")
+                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                    .join(" ");
 
               apiUrl += `?region=${encodeURIComponent(regionName)}`;
               scopeText = ` in ${regionName} region`;
@@ -8674,17 +8667,13 @@ const CustomChatbot = ({
                 const data = await response.json();
                 const esrResponse =
                   `📊 **ESR Summary for ${data.scheme_name}:**\n\n` +
-                  `🏗️ **Total ESRs:** ${
-                    data.total_number_of_esr || "Not specified"
+                  `🏗️ **Total ESRs:** ${data.total_number_of_esr || "Not specified"
                   }\n` +
-                  `✅ **Integrated ESRs:** ${
-                    data.total_esr_integrated || "Not specified"
+                  `✅ **Integrated ESRs:** ${data.total_esr_integrated || "Not specified"
                   }\n` +
-                  `🚀 **Fully Completed ESRs:** ${
-                    data.no_fully_completed_esr || "Not specified"
+                  `🚀 **Fully Completed ESRs:** ${data.no_fully_completed_esr || "Not specified"
                   }\n` +
-                  `⚠️ **Remaining to Complete:** ${
-                    data.balance_to_complete_esr || "Not specified"
+                  `⚠️ **Remaining to Complete:** ${data.balance_to_complete_esr || "Not specified"
                   }\n` +
                   `📍 **Region:** ${data.region || "Not specified"}`;
 
@@ -8764,17 +8753,13 @@ const CustomChatbot = ({
                 const data = await response.json();
                 const esrResponse =
                   `📊 **ESR Summary for ${data.village_name} Village:**\n\n` +
-                  `🏗️ **Total ESRs:** ${
-                    data.number_of_esr || "Not specified"
+                  `🏗️ **Total ESRs:** ${data.number_of_esr || "Not specified"
                   }\n` +
-                  `✅ **Connected ESRs:** ${
-                    data.connected_esr || "Not specified"
+                  `✅ **Connected ESRs:** ${data.connected_esr || "Not specified"
                   }\n` +
-                  `❌ **Not Connected ESRs:** ${
-                    data.not_connected_esr || "Not specified"
+                  `❌ **Not Connected ESRs:** ${data.not_connected_esr || "Not specified"
                   }\n` +
-                  `📊 **Village Status:** ${
-                    data.village_functional_status || "Not specified"
+                  `📊 **Village Status:** ${data.village_functional_status || "Not specified"
                   }\n` +
                   `📍 **Scheme:** ${data.scheme_name || "Not specified"}\n` +
                   `🗺️ **Region:** ${data.region || "Not specified"}`;
@@ -8855,23 +8840,17 @@ const CustomChatbot = ({
                 const data = await response.json();
                 const villagesResponse =
                   `📊 **Villages Summary for ${data.scheme_name}:**\n\n` +
-                  `🏘️ **Total Villages:** ${
-                    data.number_of_village || "Not specified"
+                  `🏘️ **Total Villages:** ${data.number_of_village || "Not specified"
                   }\n` +
-                  `✅ **Integrated Villages:** ${
-                    data.total_villages_integrated || "Not specified"
+                  `✅ **Integrated Villages:** ${data.total_villages_integrated || "Not specified"
                   }\n` +
-                  `🟢 **Functional Villages:** ${
-                    data.no_of_functional_village || "Not specified"
+                  `🟢 **Functional Villages:** ${data.no_of_functional_village || "Not specified"
                   }\n` +
-                  `🟡 **Partial Villages:** ${
-                    data.no_of_partial_village || "Not specified"
+                  `🟡 **Partial Villages:** ${data.no_of_partial_village || "Not specified"
                   }\n` +
-                  `🔴 **Non-Functional Villages:** ${
-                    data.no_of_non_functional_village || "Not specified"
+                  `🔴 **Non-Functional Villages:** ${data.no_of_non_functional_village || "Not specified"
                   }\n` +
-                  `🚀 **Fully Completed Villages:** ${
-                    data.fully_completed_villages || "Not specified"
+                  `🚀 **Fully Completed Villages:** ${data.fully_completed_villages || "Not specified"
                   }\n` +
                   `📍 **Region:** ${data.region || "Not specified"}`;
 
@@ -8914,11 +8893,11 @@ const CustomChatbot = ({
 
         // 5. Water consumption in village queries
         // Also check for direct "water in X" pattern where X is not a region
-        const isDirectWaterVillageQuery = 
-          lowerText.match(/^(water consumption|water)\s+(in|for)\s+[a-z]/i) && 
+        const isDirectWaterVillageQuery =
+          lowerText.match(/^(water consumption|water)\s+(in|for)\s+[a-z]/i) &&
           !regions.some(r => lowerText.includes(r.toLowerCase())) &&
           !lowerText.includes("scheme") && !lowerText.includes("wss");
-          
+
         if (
           interpretResult.keyword === "water consumption in village" ||
           interpretResult.keyword === "water in village" ||
@@ -8950,10 +8929,10 @@ const CustomChatbot = ({
             if (!detectedRegion) {
               // Not a region query - handle as village query
               let villageIdentifier = "";
-              
+
               // Known regions to exclude from village detection
               const knownRegions = ["nagpur", "pune", "nashik", "amravati", "konkan", "mumbai", "aurangabad", "chhatrapati sambhajinagar", "sambhajinagar"];
-              
+
               const villagePatterns = [
                 /(?:in|for|of)\s+(.+?)\s+village/i,
                 /village\s+(.+)/i,
@@ -8987,13 +8966,11 @@ const CustomChatbot = ({
                     const data = await response.json();
                     const waterResponse =
                       `💧 **Water Consumption for ${data.village_name} Village:**\n\n` +
-                      `💧 **Latest Water Value:** ${
-                        data.water_value_day7 || "No data"
+                      `💧 **Latest Water Value:** ${data.water_value_day7 || "No data"
                       } LL\n` +
                       `📅 **Date:** ${data.water_date_day7 || "Not specified"}\n` +
                       `👥 **Population:** ${data.population || "Not specified"}\n` +
-                      `🏗️ **Number of ESRs:** ${
-                        data.number_of_esr || "Not specified"
+                      `🏗️ **Number of ESRs:** ${data.number_of_esr || "Not specified"
                       }\n` +
                       `📍 **Scheme:** ${data.scheme_name || "Not specified"}\n` +
                       `🗺️ **Region:** ${data.region || "Not specified"}`;
@@ -9043,11 +9020,11 @@ const CustomChatbot = ({
 
         // 6. LPCD in village queries
         // Also check for direct "lpcd in X" pattern where X is not a region
-        const isDirectLpcdVillageQuery = 
-          lowerText.match(/^lpcd\s+(?:in|for)\s+[a-z]/i) && 
+        const isDirectLpcdVillageQuery =
+          lowerText.match(/^lpcd\s+(?:in|for)\s+[a-z]/i) &&
           !regions.some(r => lowerText.includes(r.toLowerCase())) &&
           !lowerText.includes("scheme") && !lowerText.includes("wss");
-          
+
         if (
           interpretResult.keyword === "lpcd in village" ||
           interpretResult.keyword === "lpcd for village" ||
@@ -9079,10 +9056,10 @@ const CustomChatbot = ({
             if (!detectedRegion) {
               // Not a region query - handle as village query
               let villageIdentifier = "";
-              
+
               // Known regions to exclude from village detection
               const knownRegions = ["nagpur", "pune", "nashik", "amravati", "konkan", "mumbai", "aurangabad", "chhatrapati sambhajinagar", "sambhajinagar"];
-              
+
               const villagePatterns = [
                 /(?:in|for|of)\s+(.+?)\s+village/i,
                 /village\s+(.+)/i,
@@ -9117,8 +9094,7 @@ const CustomChatbot = ({
                     const data = await response.json();
                     let lpcdResponse =
                       `📈 **LPCD for ${data.village_name} Village:**\n\n` +
-                      `📊 **Latest LPCD Value:** ${
-                        data.lpcd_value_day7 || "No data"
+                      `📊 **Latest LPCD Value:** ${data.lpcd_value_day7 || "No data"
                       } L/person/day\n` +
                       `📅 **Date:** ${data.lpcd_date_day7 || "Not specified"}\n`;
 
@@ -9132,8 +9108,7 @@ const CustomChatbot = ({
 
                     lpcdResponse +=
                       `👥 **Population:** ${data.population || "Not specified"}\n` +
-                      `🏗️ **Number of ESRs:** ${
-                        data.number_of_esr || "Not specified"
+                      `🏗️ **Number of ESRs:** ${data.number_of_esr || "Not specified"
                       }\n` +
                       `📍 **Scheme:** ${data.scheme_name || "Not specified"}\n` +
                       `🗺️ **Region:** ${data.region || "Not specified"}`;
@@ -9180,11 +9155,11 @@ const CustomChatbot = ({
 
         // 7. Chlorine in village queries
         // Also check for direct "chlorine in X" pattern where X is not a region
-        const isDirectChlorineVillageQuery = 
-          lowerText.match(/^chlorine\s+(in|for)\s+[a-z]/i) && 
+        const isDirectChlorineVillageQuery =
+          lowerText.match(/^chlorine\s+(in|for)\s+[a-z]/i) &&
           !regions.some(r => lowerText.includes(r.toLowerCase())) &&
           !lowerText.includes("scheme") && !lowerText.includes("wss");
-          
+
         if (
           interpretResult.keyword === "chlorine in village" ||
           interpretResult.keyword === "chlorine for village" ||
@@ -9217,10 +9192,10 @@ const CustomChatbot = ({
             if (!detectedRegion) {
               // Not a region query - handle as village query
               let villageIdentifier = "";
-              
+
               // Known regions to exclude from village detection
               const knownRegions = ["nagpur", "pune", "nashik", "amravati", "konkan", "mumbai", "aurangabad", "chhatrapati sambhajinagar", "sambhajinagar"];
-              
+
               const villagePatterns = [
                 /(?:in|for|of)\s+(.+?)\s+village/i,
                 /village\s+(.+)/i,
@@ -9323,11 +9298,11 @@ const CustomChatbot = ({
 
         // 8. Pressure in village queries
         // Also check for direct "pressure in X" pattern where X is not a region
-        const isDirectPressureVillageQuery = 
-          lowerText.match(/^pressure\s+(in|for)\s+[a-z]/i) && 
+        const isDirectPressureVillageQuery =
+          lowerText.match(/^pressure\s+(in|for)\s+[a-z]/i) &&
           !regions.some(r => lowerText.includes(r.toLowerCase())) &&
           !lowerText.includes("scheme") && !lowerText.includes("wss");
-          
+
         if (
           interpretResult.keyword === "pressure in village" ||
           interpretResult.keyword === "pressure for village" ||
@@ -9360,10 +9335,10 @@ const CustomChatbot = ({
             if (!detectedRegion) {
               // Not a region query - handle as village query
               let villageIdentifier = "";
-              
+
               // Known regions to exclude from village detection
               const knownRegions = ["nagpur", "pune", "nashik", "amravati", "konkan", "mumbai", "aurangabad", "chhatrapati sambhajinagar", "sambhajinagar"];
-              
+
               const villagePatterns = [
                 /(?:in|for|of)\s+(.+?)\s+village/i,
                 /village\s+(.+)/i,
@@ -10009,9 +9984,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -10145,9 +10120,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -10318,9 +10293,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -10495,9 +10470,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -10599,9 +10574,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -10704,9 +10679,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -10803,9 +10778,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -10902,9 +10877,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -11032,9 +11007,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
             scopeText = ` in ${regionName} region`;
             selectedRegion = regionName;
           } else if (detectedScheme) {
@@ -11066,14 +11041,14 @@ const CustomChatbot = ({
         const hasSchemeKeyword =
           lowerText.includes("scheme") || lowerText.includes("schemes");
         const hasLpcdKeyword = lowerText.includes("lpcd");
-        
+
         // Also detect "scheme lpcd" patterns with "all region" or specific regions
-        const hasSchemeLpcdPattern = 
-          hasLpcdKeyword && 
-          (hasSchemeKeyword || 
-           lowerText.includes("all region") || 
-           lowerText.includes("all regions") ||
-           (lowerText.includes("lpcd") && lowerText.includes("region")));
+        const hasSchemeLpcdPattern =
+          hasLpcdKeyword &&
+          (hasSchemeKeyword ||
+            lowerText.includes("all region") ||
+            lowerText.includes("all regions") ||
+            (lowerText.includes("lpcd") && lowerText.includes("region")));
 
         // 1. COMBINED SCHEME LPCD STATUS (schemes + lpcd without above/below)
         // Triggers on: "scheme lpcd", "lpcd in all regions", "scheme lpcd in amravati", etc.
@@ -11101,9 +11076,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
             scopeText = ` in ${regionName} region`;
             selectedRegion = regionName;
           }
@@ -11144,9 +11119,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
             selectedRegion = regionName;
@@ -11208,9 +11183,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
             selectedRegion = regionName;
@@ -11302,9 +11277,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -11402,9 +11377,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -11501,9 +11476,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -11603,9 +11578,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -11703,9 +11678,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -11802,9 +11777,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -11901,9 +11876,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -12001,9 +11976,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -12100,9 +12075,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -12199,9 +12174,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -12308,9 +12283,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -12414,9 +12389,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -12520,9 +12495,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -12684,7 +12659,7 @@ const CustomChatbot = ({
                 detectedRegion === "aurangabad"
                   ? "Aurangabad"
                   : detectedRegion.charAt(0).toUpperCase() +
-                    detectedRegion.slice(1);
+                  detectedRegion.slice(1);
               apiUrl += `?region=${encodeURIComponent(regionName)}`;
               scopeText = ` in ${regionName} region`;
               selectedRegion = regionName;
@@ -12838,7 +12813,7 @@ const CustomChatbot = ({
                 detectedRegion === "aurangabad"
                   ? "Aurangabad"
                   : detectedRegion.charAt(0).toUpperCase() +
-                    detectedRegion.slice(1);
+                  detectedRegion.slice(1);
               apiUrl += `?region=${encodeURIComponent(regionName)}`;
               scopeText = ` in ${regionName} region`;
               selectedRegion = regionName;
@@ -12938,9 +12913,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -13046,9 +13021,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -13155,9 +13130,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `?region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -13230,9 +13205,9 @@ const CustomChatbot = ({
               detectedRegion === "aurangabad"
                 ? "Chhatrapati Sambhajinagar"
                 : detectedRegion
-                    .split(" ")
-                    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                    .join(" ");
+                  .split(" ")
+                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                  .join(" ");
 
             apiUrl += `&region=${encodeURIComponent(regionName)}`;
             scopeText = ` in ${regionName} region`;
@@ -13338,7 +13313,7 @@ const CustomChatbot = ({
                   (item: any) =>
                     item.scheme_name &&
                     item.scheme_name.toLowerCase() ===
-                      matchedScheme.scheme_name.toLowerCase(),
+                    matchedScheme.scheme_name.toLowerCase(),
                 );
 
                 if (schemeVillages.length > 0) {
@@ -13422,9 +13397,9 @@ const CustomChatbot = ({
             detectedRegion === "aurangabad"
               ? "Chhatrapati Sambhajinagar"
               : detectedRegion
-                  .split(" ")
-                  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-                  .join(" ");
+                .split(" ")
+                .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+                .join(" ");
 
           // Detect current page context (page validation removed - exports work from any page now)
           const currentPath = window.location.pathname;
@@ -13593,8 +13568,7 @@ const CustomChatbot = ({
           // Check if we found a high-confidence keyword match
           if (parsedQuery.keyword && parsedQuery.confidenceScore > 0.6) {
             console.log(
-              `✅ High confidence keyword match: "${
-                parsedQuery.keyword
+              `✅ High confidence keyword match: "${parsedQuery.keyword
               }" (${parsedQuery.confidenceScore.toFixed(2)})`,
             );
 
@@ -13674,21 +13648,19 @@ const CustomChatbot = ({
                             if (category.includes("lpcd")) {
                               const lpcdValue = item.lpcd_value_day7
                                 ? `${parseFloat(item.lpcd_value_day7).toFixed(
-                                    1,
-                                  )} LPCD`
+                                  1,
+                                )} LPCD`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${lpcdValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${lpcdValue}`;
                             } else {
                               const waterValue = item.water_value_day7
                                 ? `${parseFloat(item.water_value_day7).toFixed(
-                                    2,
-                                  )} LL`
+                                  2,
+                                )} LL`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${waterValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${waterValue}`;
                             }
                           })
                           .join("\n");
@@ -13704,36 +13676,30 @@ const CustomChatbot = ({
                             if (category.includes("chlorine")) {
                               const chlorineValue = item.chlorine_value_7
                                 ? `${parseFloat(item.chlorine_value_7).toFixed(
-                                    3,
-                                  )} mg/L`
+                                  3,
+                                )} mg/L`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${esrName} - ${chlorineValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${esrName} - ${chlorineValue}`;
                             } else if (category.includes("pressure")) {
                               const pressureValue = item.pressure_value_7
                                 ? `${parseFloat(item.pressure_value_7).toFixed(
-                                    2,
-                                  )} bar`
+                                  2,
+                                )} bar`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${esrName} - ${pressureValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${esrName} - ${pressureValue}`;
                             }
-                            return `${
-                              i + 1
-                            }. **${schemeName}** - ${villageName} - ${esrName}`;
+                            return `${i + 1
+                              }. **${schemeName}** - ${villageName} - ${esrName}`;
                           })
                           .join("\n");
                       }
 
-                      response = `🎯 **${
-                        parsedQuery.keyword
-                      } in ${regionName}:**\n\n📋 **Showing first 20 of ${
-                        data.length
-                      } results:**\n${
-                        list || "No data available"
-                      }${dashboardSuggestion}`;
+                      response = `🎯 **${parsedQuery.keyword
+                        } in ${regionName}:**\n\n📋 **Showing first 20 of ${data.length
+                        } results:**\n${list || "No data available"
+                        }${dashboardSuggestion}`;
                     } else {
                       // Format response based on category type with improved format
                       if (category.startsWith("villages-")) {
@@ -13748,29 +13714,25 @@ const CustomChatbot = ({
                             if (category.includes("lpcd")) {
                               const lpcdValue = item.lpcd_value_day7
                                 ? `${parseFloat(item.lpcd_value_day7).toFixed(
-                                    1,
-                                  )} LPCD`
+                                  1,
+                                )} LPCD`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${lpcdValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${lpcdValue}`;
                             } else {
                               const waterValue = item.water_value_day7
                                 ? `${parseFloat(item.water_value_day7).toFixed(
-                                    2,
-                                  )} LL`
+                                  2,
+                                )} LL`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${waterValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${waterValue}`;
                             }
                           })
                           .join("\n");
-                        response = `🎯 **${
-                          parsedQuery.keyword
-                        } in ${regionName} (${data.length}):**\n${
-                          list || "No data available"
-                        }`;
+                        response = `🎯 **${parsedQuery.keyword
+                          } in ${regionName} (${data.length}):**\n${list || "No data available"
+                          }`;
                       } else if (category.startsWith("esr-")) {
                         const list = data
                           .map((item: any, i: number) => {
@@ -13783,32 +13745,27 @@ const CustomChatbot = ({
                             if (category.includes("chlorine")) {
                               const chlorineValue = item.chlorine_value_7
                                 ? `${parseFloat(item.chlorine_value_7).toFixed(
-                                    3,
-                                  )} mg/L`
+                                  3,
+                                )} mg/L`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${esrName} - ${chlorineValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${esrName} - ${chlorineValue}`;
                             } else if (category.includes("pressure")) {
                               const pressureValue = item.pressure_value_7
                                 ? `${parseFloat(item.pressure_value_7).toFixed(
-                                    2,
-                                  )} bar`
+                                  2,
+                                )} bar`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${esrName} - ${pressureValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${esrName} - ${pressureValue}`;
                             }
-                            return `${
-                              i + 1
-                            }. **${schemeName}** - ${villageName} - ${esrName}`;
+                            return `${i + 1
+                              }. **${schemeName}** - ${villageName} - ${esrName}`;
                           })
                           .join("\n");
-                        response = `🎯 **${
-                          parsedQuery.keyword
-                        } in ${regionName} (${data.length}):**\n${
-                          list || "No data available"
-                        }`;
+                        response = `🎯 **${parsedQuery.keyword
+                          } in ${regionName} (${data.length}):**\n${list || "No data available"
+                          }`;
                       }
                     }
 
@@ -13873,21 +13830,19 @@ const CustomChatbot = ({
                             if (category.includes("lpcd")) {
                               const lpcdValue = item.lpcd_value_day7
                                 ? `${parseFloat(item.lpcd_value_day7).toFixed(
-                                    1,
-                                  )} LPCD`
+                                  1,
+                                )} LPCD`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${lpcdValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${lpcdValue}`;
                             } else {
                               const waterValue = item.water_value_day7
                                 ? `${parseFloat(item.water_value_day7).toFixed(
-                                    2,
-                                  )} LL`
+                                  2,
+                                )} LL`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${waterValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${waterValue}`;
                             }
                           })
                           .join("\n");
@@ -13902,36 +13857,30 @@ const CustomChatbot = ({
                             if (category.includes("chlorine")) {
                               const chlorineValue = item.chlorine_value_7
                                 ? `${parseFloat(item.chlorine_value_7).toFixed(
-                                    3,
-                                  )} mg/L`
+                                  3,
+                                )} mg/L`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${esrName} - ${chlorineValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${esrName} - ${chlorineValue}`;
                             } else if (category.includes("pressure")) {
                               const pressureValue = item.pressure_value_7
                                 ? `${parseFloat(item.pressure_value_7).toFixed(
-                                    2,
-                                  )} bar`
+                                  2,
+                                )} bar`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${esrName} - ${pressureValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${esrName} - ${pressureValue}`;
                             }
-                            return `${
-                              i + 1
-                            }. **${schemeName}** - ${villageName} - ${esrName}`;
+                            return `${i + 1
+                              }. **${schemeName}** - ${villageName} - ${esrName}`;
                           })
                           .join("\n");
                       }
 
-                      response = `🎯 **${parsedQuery.keyword} in ${
-                        scheme.name
-                      }:**\n\n📋 **Showing first 20 of ${
-                        data.length
-                      } results:**\n${
-                        list || "No data available"
-                      }${dashboardSuggestion}`;
+                      response = `🎯 **${parsedQuery.keyword} in ${scheme.name
+                        }:**\n\n📋 **Showing first 20 of ${data.length
+                        } results:**\n${list || "No data available"
+                        }${dashboardSuggestion}`;
                     } else {
                       // Format response based on category type with improved format
                       if (category.startsWith("villages-")) {
@@ -13945,27 +13894,24 @@ const CustomChatbot = ({
                             if (category.includes("lpcd")) {
                               const lpcdValue = item.lpcd_value_day7
                                 ? `${parseFloat(item.lpcd_value_day7).toFixed(
-                                    1,
-                                  )} LPCD`
+                                  1,
+                                )} LPCD`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${lpcdValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${lpcdValue}`;
                             } else {
                               const waterValue = item.water_value_day7
                                 ? `${parseFloat(item.water_value_day7).toFixed(
-                                    2,
-                                  )} LL`
+                                  2,
+                                )} LL`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${waterValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${waterValue}`;
                             }
                           })
                           .join("\n");
-                        response = `🎯 **${parsedQuery.keyword} in ${
-                          scheme.name
-                        } (${data.length}):**\n${list || "No data available"}`;
+                        response = `🎯 **${parsedQuery.keyword} in ${scheme.name
+                          } (${data.length}):**\n${list || "No data available"}`;
                       } else if (category.startsWith("esr-")) {
                         const list = data
                           .map((item: any, i: number) => {
@@ -13977,30 +13923,26 @@ const CustomChatbot = ({
                             if (category.includes("chlorine")) {
                               const chlorineValue = item.chlorine_value_7
                                 ? `${parseFloat(item.chlorine_value_7).toFixed(
-                                    3,
-                                  )} mg/L`
+                                  3,
+                                )} mg/L`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${esrName} - ${chlorineValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${esrName} - ${chlorineValue}`;
                             } else if (category.includes("pressure")) {
                               const pressureValue = item.pressure_value_7
                                 ? `${parseFloat(item.pressure_value_7).toFixed(
-                                    2,
-                                  )} bar`
+                                  2,
+                                )} bar`
                                 : "N/A";
-                              return `${
-                                i + 1
-                              }. **${schemeName}** - ${villageName} - ${esrName} - ${pressureValue}`;
+                              return `${i + 1
+                                }. **${schemeName}** - ${villageName} - ${esrName} - ${pressureValue}`;
                             }
-                            return `${
-                              i + 1
-                            }. **${schemeName}** - ${villageName} - ${esrName}`;
+                            return `${i + 1
+                              }. **${schemeName}** - ${villageName} - ${esrName}`;
                           })
                           .join("\n");
-                        response = `🎯 **${parsedQuery.keyword} in ${
-                          scheme.name
-                        } (${data.length}):**\n${list || "No data available"}`;
+                        response = `🎯 **${parsedQuery.keyword} in ${scheme.name
+                          } (${data.length}):**\n${list || "No data available"}`;
                       }
                     }
 
@@ -14099,12 +14041,12 @@ const CustomChatbot = ({
                   detectedRegion === "aurangabad"
                     ? "Chhatrapati Sambhajinagar"
                     : detectedRegion
-                        .split(" ")
-                        .map(
-                          (word) =>
-                            word.charAt(0).toUpperCase() + word.slice(1),
-                        )
-                        .join(" ");
+                      .split(" ")
+                      .map(
+                        (word) =>
+                          word.charAt(0).toUpperCase() + word.slice(1),
+                      )
+                      .join(" ");
 
                 apiUrl += `?region=${encodeURIComponent(regionName)}`;
                 scopeText = ` in ${regionName} region`;
@@ -14146,9 +14088,8 @@ const CustomChatbot = ({
                     ...prev,
                     {
                       type: "bot",
-                      text: `Here are the ${
-                        parsedAI.keyword || parsedAI.category
-                      }${scopeText}:`,
+                      text: `Here are the ${parsedAI.keyword || parsedAI.category
+                        }${scopeText}:`,
                       widget: widget,
                       villages: villages,
                       selectedRegion: selectedRegion,
@@ -14288,11 +14229,11 @@ const CustomChatbot = ({
                 detectedRegion === "aurangabad"
                   ? "Chhatrapati Sambhajinagar"
                   : detectedRegion
-                      .split(" ")
-                      .map(
-                        (word) => word.charAt(0).toUpperCase() + word.slice(1),
-                      )
-                      .join(" ");
+                    .split(" ")
+                    .map(
+                      (word) => word.charAt(0).toUpperCase() + word.slice(1),
+                    )
+                    .join(" ");
               return { scope: "region", identifier: regionName };
             }
 
@@ -14316,9 +14257,8 @@ const CustomChatbot = ({
               responseText = `📊 **${categoryKeyword.keyword} in scheme ${scope.identifier}:**\n`;
             } else if (scope.scope === "region" && scope.identifier) {
               // Specific region query
-              apiEndpoint = `/api/category-data/${
-                categoryKeyword.category
-              }?region=${encodeURIComponent(scope.identifier)}`;
+              apiEndpoint = `/api/category-data/${categoryKeyword.category
+                }?region=${encodeURIComponent(scope.identifier)}`;
               responseText = `📊 **${categoryKeyword.keyword} in ${scope.identifier} region:**\n`;
             } else {
               // All regions query
@@ -14361,9 +14301,8 @@ const CustomChatbot = ({
                       : categoryKeyword.category.includes("water")
                         ? " LL"
                         : "";
-                    return `${index + 1}. ${villageInfo}${
-                      value ? ` - ${value}${unit}` : ""
-                    }`;
+                    return `${index + 1}. ${villageInfo}${value ? ` - ${value}${unit}` : ""
+                      }`;
                   })
                   .join("\n");
 
@@ -14383,9 +14322,8 @@ const CustomChatbot = ({
                       : categoryKeyword.category.includes("pressure")
                         ? " bar"
                         : "";
-                    return `${index + 1}. ${esrInfo}${
-                      value ? ` - ${value}${unit}` : ""
-                    }`;
+                    return `${index + 1}. ${esrInfo}${value ? ` - ${value}${unit}` : ""
+                      }`;
                   })
                   .join("\n");
 
@@ -14655,157 +14593,114 @@ const CustomChatbot = ({
                 summary += `• Division: ${scheme_information.division}\n`;
                 summary += `• Block: ${scheme_information.block}\n`;
                 summary += `• Agency: ${scheme_information.agency || "null"}\n`;
-                summary += `• Completion Status: ${
-                  completionStatus === "Fully Completed"
-                    ? "✅ Fully Completed"
-                    : "🔄 In Progress"
-                }\n`;
-                summary += `• Functional Status: ${
-                  scheme_information.scheme_functional_status || "Unknown"
-                }\n`;
-                summary += `• MJP Commissioned: ${
-                  scheme_information.mjp_commissioned || "Unknown"
-                }\n`;
-                summary += `• MJP Fully Completed: ${
-                  scheme_information.mjp_fully_completed || "Unknown"
-                }\n\n`;
+                summary += `• Completion Status: ${completionStatus === "Fully Completed"
+                  ? "✅ Fully Completed"
+                  : "🔄 In Progress"
+                  }\n`;
+                summary += `• Functional Status: ${scheme_information.scheme_functional_status || "Unknown"
+                  }\n`;
+                summary += `• MJP Commissioned: ${scheme_information.mjp_commissioned || "Unknown"
+                  }\n`;
+                summary += `• MJP Fully Completed: ${scheme_information.mjp_fully_completed || "Unknown"
+                  }\n\n`;
 
                 // Continue with all the other sections...
                 summary += `🏘️ **Village Infrastructure:**\n`;
-                summary += `• Villages in Scheme: ${
-                  scheme_information.number_of_villages || 0
-                }\n`;
-                summary += `• Villages Integrated: ${
-                  scheme_information.villages_integrated || 0
-                }\n`;
-                summary += `• Functional Villages: ${
-                  scheme_information.functional_villages || 0
-                }\n`;
-                summary += `• Fully Completed Villages: ${
-                  scheme_information.fully_completed_villages || 0
-                }\n`;
-                summary += `• Partial Villages: ${
-                  scheme_information.partial_villages || 0
-                }\n`;
-                summary += `• Non-functional Villages: ${
-                  scheme_information.non_functional_villages || 0
-                }\n\n`;
+                summary += `• Villages in Scheme: ${scheme_information.number_of_villages || 0
+                  }\n`;
+                summary += `• Villages Integrated: ${scheme_information.villages_integrated || 0
+                  }\n`;
+                summary += `• Functional Villages: ${scheme_information.functional_villages || 0
+                  }\n`;
+                summary += `• Fully Completed Villages: ${scheme_information.fully_completed_villages || 0
+                  }\n`;
+                summary += `• Partial Villages: ${scheme_information.partial_villages || 0
+                  }\n`;
+                summary += `• Non-functional Villages: ${scheme_information.non_functional_villages || 0
+                  }\n\n`;
 
                 summary += `🏗️ **ESR Infrastructure:**\n`;
-                summary += `• Total ESRs: ${
-                  scheme_information.total_esr || 0
-                }\n`;
-                summary += `• ESR Integrated: ${
-                  scheme_information.esr_integrated || 0
-                }\n`;
-                summary += `• Fully Completed ESR: ${
-                  scheme_information.fully_completed_esr || 0
-                }\n`;
-                summary += `• Balance ESR to Complete: ${
-                  scheme_information.balance_esr_to_complete || 0
-                }\n`;
-                summary += `• Flow Meters: ${
-                  scheme_information.flow_meters_connected || 0
-                }\n`;
-                summary += `• Chlorine Analyzers: ${
-                  scheme_information.chlorine_analyzers_connected || 0
-                }\n`;
-                summary += `• Pressure Transmitters: ${
-                  scheme_information.pressure_transmitters_connected || 0
-                }\n\n`;
+                summary += `• Total ESRs: ${scheme_information.total_esr || 0
+                  }\n`;
+                summary += `• ESR Integrated: ${scheme_information.esr_integrated || 0
+                  }\n`;
+                summary += `• Fully Completed ESR: ${scheme_information.fully_completed_esr || 0
+                  }\n`;
+                summary += `• Balance ESR to Complete: ${scheme_information.balance_esr_to_complete || 0
+                  }\n`;
+                summary += `• Flow Meters: ${scheme_information.flow_meters_connected || 0
+                  }\n`;
+                summary += `• Chlorine Analyzers: ${scheme_information.chlorine_analyzers_connected || 0
+                  }\n`;
+                summary += `• Pressure Transmitters: ${scheme_information.pressure_transmitters_connected || 0
+                  }\n\n`;
 
                 summary += `💧 **Water Supply Analysis:**\n`;
-                summary += `• Villages with Data: ${
-                  village_water_supply_data.total_villages_with_data || 0
-                }\n`;
-                summary += `• Villages Receiving Water: **${
-                  village_water_supply_data.villages_receiving_water || 0
-                }**\n`;
-                summary += `• Villages with No Water: **${
-                  village_water_supply_data.villages_with_no_water || 0
-                }**\n`;
-                summary += `• Villages with Consistent Water: **${
-                  village_water_supply_data.villages_consistent_water_supply ||
+                summary += `• Villages with Data: ${village_water_supply_data.total_villages_with_data || 0
+                  }\n`;
+                summary += `• Villages Receiving Water: **${village_water_supply_data.villages_receiving_water || 0
+                  }**\n`;
+                summary += `• Villages with No Water: **${village_water_supply_data.villages_with_no_water || 0
+                  }**\n`;
+                summary += `• Villages with Consistent Water: **${village_water_supply_data.villages_consistent_water_supply ||
                   0
-                }**\n`;
-                summary += `• Villages with Consistent Zero Water: ${
-                  village_water_supply_data.villages_consistent_zero_water || 0
-                }\n`;
-                summary += `• Villages Above 55 LPCD: **${
-                  village_water_supply_data.villages_above_55_lpcd || 0
-                }**\n`;
-                summary += `• Villages Below 55 LPCD: **${
-                  village_water_supply_data.villages_below_55_lpcd || 0
-                }**\n`;
-                summary += `• Villages Consistently Above 55 LPCD: ${
-                  village_water_supply_data.villages_consistently_above_55_lpcd ||
+                  }**\n`;
+                summary += `• Villages with Consistent Zero Water: ${village_water_supply_data.villages_consistent_zero_water || 0
+                  }\n`;
+                summary += `• Villages Above 55 LPCD: **${village_water_supply_data.villages_above_55_lpcd || 0
+                  }**\n`;
+                summary += `• Villages Below 55 LPCD: **${village_water_supply_data.villages_below_55_lpcd || 0
+                  }**\n`;
+                summary += `• Villages Consistently Above 55 LPCD: ${village_water_supply_data.villages_consistently_above_55_lpcd ||
                   0
-                }\n`;
-                summary += `• Villages Consistently Below 55 LPCD: ${
-                  village_water_supply_data.villages_consistently_below_55_lpcd ||
+                  }\n`;
+                summary += `• Villages Consistently Below 55 LPCD: ${village_water_supply_data.villages_consistently_below_55_lpcd ||
                   0
-                }\n`;
-                summary += `• Total Population Covered: **${
-                  village_water_supply_data.total_population_covered?.toLocaleString() ||
+                  }\n`;
+                summary += `• Total Population Covered: **${village_water_supply_data.total_population_covered?.toLocaleString() ||
                   0
-                }**\n`;
-                summary += `• Average LPCD: **${
-                  village_water_supply_data.avg_lpcd_day7?.toFixed(2) || 0
-                }**\n\n`;
+                  }**\n`;
+                summary += `• Average LPCD: **${village_water_supply_data.avg_lpcd_day7?.toFixed(2) || 0
+                  }**\n\n`;
 
                 summary += `🔬 **Sensor Performance Analysis:**\n`;
                 summary += `**Chlorine Levels (Optimal: 0.2-0.5 mg/L):**\n`;
-                summary += `• ESR with Optimal Chlorine: **${
-                  sensor_data.chlorine_sensors.optimal_range_0_2_to_0_5 || 0
-                }**\n`;
-                summary += `• ESR Below Optimal: ${
-                  sensor_data.chlorine_sensors.below_range_less_than_0_2 || 0
-                }\n`;
-                summary += `• ESR Above Optimal: ${
-                  sensor_data.chlorine_sensors.above_range_greater_than_0_5 || 0
-                }\n`;
-                summary += `• ESR with Zero Readings: ${
-                  sensor_data.chlorine_sensors.zero_readings || 0
-                }\n`;
-                summary += `• ESR Consistently Optimal: ${
-                  sensor_data.chlorine_sensors.consistent_optimal_range || 0
-                }\n`;
-                summary += `• Average Chlorine Level: ${
-                  sensor_data.chlorine_sensors.avg_chlorine_day7?.toFixed(2) ||
+                summary += `• ESR with Optimal Chlorine: **${sensor_data.chlorine_sensors.optimal_range_0_2_to_0_5 || 0
+                  }**\n`;
+                summary += `• ESR Below Optimal: ${sensor_data.chlorine_sensors.below_range_less_than_0_2 || 0
+                  }\n`;
+                summary += `• ESR Above Optimal: ${sensor_data.chlorine_sensors.above_range_greater_than_0_5 || 0
+                  }\n`;
+                summary += `• ESR with Zero Readings: ${sensor_data.chlorine_sensors.zero_readings || 0
+                  }\n`;
+                summary += `• ESR Consistently Optimal: ${sensor_data.chlorine_sensors.consistent_optimal_range || 0
+                  }\n`;
+                summary += `• Average Chlorine Level: ${sensor_data.chlorine_sensors.avg_chlorine_day7?.toFixed(2) ||
                   0
-                } mg/L\n\n`;
+                  } mg/L\n\n`;
 
                 summary += `**Pressure Levels (Optimal: 0.2-0.7 bar):**\n`;
-                summary += `• ESR with Optimal Pressure: **${
-                  sensor_data.pressure_sensors.optimal_range_0_2_to_0_7 || 0
-                }**\n`;
-                summary += `• ESR Below Optimal: ${
-                  sensor_data.pressure_sensors.below_range_less_than_0_2 || 0
-                }\n`;
-                summary += `• ESR Above Optimal: ${
-                  sensor_data.pressure_sensors.above_range_greater_than_0_7 || 0
-                }\n`;
-                summary += `• ESR with Zero Readings: ${
-                  sensor_data.pressure_sensors.zero_readings || 0
-                }\n`;
-                summary += `• ESR Consistently Optimal: ${
-                  sensor_data.pressure_sensors.consistent_optimal_range || 0
-                }\n`;
-                summary += `• Average Pressure Level: ${
-                  sensor_data.pressure_sensors.avg_pressure_day7?.toFixed(2) ||
+                summary += `• ESR with Optimal Pressure: **${sensor_data.pressure_sensors.optimal_range_0_2_to_0_7 || 0
+                  }**\n`;
+                summary += `• ESR Below Optimal: ${sensor_data.pressure_sensors.below_range_less_than_0_2 || 0
+                  }\n`;
+                summary += `• ESR Above Optimal: ${sensor_data.pressure_sensors.above_range_greater_than_0_7 || 0
+                  }\n`;
+                summary += `• ESR with Zero Readings: ${sensor_data.pressure_sensors.zero_readings || 0
+                  }\n`;
+                summary += `• ESR Consistently Optimal: ${sensor_data.pressure_sensors.consistent_optimal_range || 0
+                  }\n`;
+                summary += `• Average Pressure Level: ${sensor_data.pressure_sensors.avg_pressure_day7?.toFixed(2) ||
                   0
-                } bar\n\n`;
+                  } bar\n\n`;
 
                 summary += `📈 **Completion Summary:**\n`;
-                summary += `• Total Villages in System: ${
-                  village_completion_data.total_villages_in_system || 0
-                }\n`;
-                summary += `• Fully Completed Villages: ${
-                  village_completion_data.fully_completed_villages_count || 0
-                }\n`;
-                summary += `• Partial Villages: ${
-                  village_completion_data.partial_villages_count || 0
-                }\n\n`;
+                summary += `• Total Villages in System: ${village_completion_data.total_villages_in_system || 0
+                  }\n`;
+                summary += `• Fully Completed Villages: ${village_completion_data.fully_completed_villages_count || 0
+                  }\n`;
+                summary += `• Partial Villages: ${village_completion_data.partial_villages_count || 0
+                  }\n\n`;
 
                 response = summary;
 
@@ -14985,9 +14880,8 @@ const CustomChatbot = ({
                       // Multiple suggestions
                       response = `I couldn't find "${searchIdentifier}" exactly. Did you mean one of these?\n\n`;
                       suggestions.forEach((suggestion: any, index: number) => {
-                        response += `${index + 1}. **${
-                          suggestion.scheme_name
-                        }** (ID: ${suggestion.scheme_id})\n`;
+                        response += `${index + 1}. **${suggestion.scheme_name
+                          }** (ID: ${suggestion.scheme_id})\n`;
                       });
                       response += `\nPlease type the exact scheme name or try a different search.`;
                     }
@@ -15005,9 +14899,9 @@ const CustomChatbot = ({
               const exactMatches = searchResults.filter(
                 (scheme: any) =>
                   scheme.scheme_name.toLowerCase() ===
-                    searchIdentifier.toLowerCase() ||
+                  searchIdentifier.toLowerCase() ||
                   scheme.scheme_id.toLowerCase() ===
-                    searchIdentifier.toLowerCase(),
+                  searchIdentifier.toLowerCase(),
               );
 
               if (exactMatches.length === 1) {
@@ -15056,17 +14950,14 @@ const CustomChatbot = ({
 
                     if (isOnlyFlowMeters) {
                       specificResponse += `Flow Meters Information:\n\n`;
-                      specificResponse += `🔧 **Flow Meters Connected:** ${
-                        scheme_information.flow_meters_connected || 0
-                      }\n`;
-                      specificResponse += `📊 **Total ESRs in Scheme:** ${
-                        scheme_information.total_esr || 0
-                      }\n`;
-                      specificResponse += `💧 **Water Flow Monitoring Status:** ${
-                        scheme_information.flow_meters_connected > 0
-                          ? "Active"
-                          : "No active flow meters"
-                      }\n`;
+                      specificResponse += `🔧 **Flow Meters Connected:** ${scheme_information.flow_meters_connected || 0
+                        }\n`;
+                      specificResponse += `📊 **Total ESRs in Scheme:** ${scheme_information.total_esr || 0
+                        }\n`;
+                      specificResponse += `💧 **Water Flow Monitoring Status:** ${scheme_information.flow_meters_connected > 0
+                        ? "Active"
+                        : "No active flow meters"
+                        }\n`;
                       if (scheme_information.flow_meters_connected > 0) {
                         specificResponse += `🔄 **Coverage:** ${(
                           (scheme_information.flow_meters_connected /
@@ -15076,17 +14967,14 @@ const CustomChatbot = ({
                       }
                     } else if (isOnlyChlorine) {
                       specificResponse += `Chlorine Analyzers Information:\n\n`;
-                      specificResponse += `🧪 **Chlorine Analyzers Connected:** ${
-                        scheme_information.chlorine_analyzers_connected || 0
-                      }\n`;
-                      specificResponse += `📊 **Total ESRs in Scheme:** ${
-                        scheme_information.total_esr || 0
-                      }\n`;
-                      specificResponse += `🔬 **Water Quality Monitoring Status:** ${
-                        scheme_information.chlorine_analyzers_connected > 0
-                          ? "Active"
-                          : "No active chlorine analyzers"
-                      }\n`;
+                      specificResponse += `🧪 **Chlorine Analyzers Connected:** ${scheme_information.chlorine_analyzers_connected || 0
+                        }\n`;
+                      specificResponse += `📊 **Total ESRs in Scheme:** ${scheme_information.total_esr || 0
+                        }\n`;
+                      specificResponse += `🔬 **Water Quality Monitoring Status:** ${scheme_information.chlorine_analyzers_connected > 0
+                        ? "Active"
+                        : "No active chlorine analyzers"
+                        }\n`;
                       if (scheme_information.chlorine_analyzers_connected > 0) {
                         specificResponse += `🔄 **Coverage:** ${(
                           (scheme_information.chlorine_analyzers_connected /
@@ -15096,17 +14984,14 @@ const CustomChatbot = ({
                       }
                     } else if (isOnlyPressure) {
                       specificResponse += `Pressure Transmitters Information:\n\n`;
-                      specificResponse += `📏 **Pressure Transmitters Connected:** ${
-                        scheme_information.pressure_transmitters_connected || 0
-                      }\n`;
-                      specificResponse += `📊 **Total ESRs in Scheme:** ${
-                        scheme_information.total_esr || 0
-                      }\n`;
-                      specificResponse += `🔧 **Pressure Monitoring Status:** ${
-                        scheme_information.pressure_transmitters_connected > 0
-                          ? "Active"
-                          : "No active pressure transmitters"
-                      }\n`;
+                      specificResponse += `📏 **Pressure Transmitters Connected:** ${scheme_information.pressure_transmitters_connected || 0
+                        }\n`;
+                      specificResponse += `📊 **Total ESRs in Scheme:** ${scheme_information.total_esr || 0
+                        }\n`;
+                      specificResponse += `🔧 **Pressure Monitoring Status:** ${scheme_information.pressure_transmitters_connected > 0
+                        ? "Active"
+                        : "No active pressure transmitters"
+                        }\n`;
                       if (
                         scheme_information.pressure_transmitters_connected > 0
                       ) {
@@ -15120,18 +15005,15 @@ const CustomChatbot = ({
                       // Multiple infrastructure types requested
                       specificResponse += `Infrastructure Summary:\n\n`;
                       if (hasFlowMeters)
-                        specificResponse += `🔧 **Flow Meters:** ${
-                          scheme_information.flow_meters_connected || 0
-                        }\n`;
+                        specificResponse += `🔧 **Flow Meters:** ${scheme_information.flow_meters_connected || 0
+                          }\n`;
                       if (hasChlorineAnalyzers)
-                        specificResponse += `🧪 **Chlorine Analyzers:** ${
-                          scheme_information.chlorine_analyzers_connected || 0
-                        }\n`;
+                        specificResponse += `🧪 **Chlorine Analyzers:** ${scheme_information.chlorine_analyzers_connected || 0
+                          }\n`;
                       if (hasPressureTransmitters)
-                        specificResponse += `📏 **Pressure Transmitters:** ${
-                          scheme_information.pressure_transmitters_connected ||
+                        specificResponse += `📏 **Pressure Transmitters:** ${scheme_information.pressure_transmitters_connected ||
                           0
-                        }\n`;
+                          }\n`;
                     }
 
                     response = specificResponse;
@@ -15195,10 +15077,8 @@ const CustomChatbot = ({
                 const optionsList = searchResults
                   .map(
                     (scheme: any, index: number) =>
-                      `${index + 1}. ${scheme.scheme_name} (ID: ${
-                        scheme.scheme_id
-                      }) - ${scheme.region} Region - ${
-                        scheme.blocks_count
+                      `${index + 1}. ${scheme.scheme_name} (ID: ${scheme.scheme_id
+                      }) - ${scheme.region} Region - ${scheme.blocks_count
                       } block(s)`,
                   )
                   .join("\n");
@@ -15253,17 +15133,14 @@ const CustomChatbot = ({
 
                   if (isOnlyFlowMeters) {
                     specificResponse += `Flow Meters Information:\n\n`;
-                    specificResponse += `🔧 **Flow Meters Connected:** ${
-                      scheme_information.flow_meters_connected || 0
-                    }\n`;
-                    specificResponse += `📊 **Total ESRs in Scheme:** ${
-                      scheme_information.total_esr || 0
-                    }\n`;
-                    specificResponse += `💧 **Water Flow Monitoring Status:** ${
-                      scheme_information.flow_meters_connected > 0
-                        ? "Active"
-                        : "No active flow meters"
-                    }\n`;
+                    specificResponse += `🔧 **Flow Meters Connected:** ${scheme_information.flow_meters_connected || 0
+                      }\n`;
+                    specificResponse += `📊 **Total ESRs in Scheme:** ${scheme_information.total_esr || 0
+                      }\n`;
+                    specificResponse += `💧 **Water Flow Monitoring Status:** ${scheme_information.flow_meters_connected > 0
+                      ? "Active"
+                      : "No active flow meters"
+                      }\n`;
                     if (scheme_information.flow_meters_connected > 0) {
                       specificResponse += `🔄 **Coverage:** ${(
                         (scheme_information.flow_meters_connected /
@@ -15273,17 +15150,14 @@ const CustomChatbot = ({
                     }
                   } else if (isOnlyChlorine) {
                     specificResponse += `Chlorine Analyzers Information:\n\n`;
-                    specificResponse += `🧪 **Chlorine Analyzers Connected:** ${
-                      scheme_information.chlorine_analyzers_connected || 0
-                    }\n`;
-                    specificResponse += `📊 **Total ESRs in Scheme:** ${
-                      scheme_information.total_esr || 0
-                    }\n`;
-                    specificResponse += `🔬 **Water Quality Monitoring Status:** ${
-                      scheme_information.chlorine_analyzers_connected > 0
-                        ? "Active"
-                        : "No active chlorine analyzers"
-                    }\n`;
+                    specificResponse += `🧪 **Chlorine Analyzers Connected:** ${scheme_information.chlorine_analyzers_connected || 0
+                      }\n`;
+                    specificResponse += `📊 **Total ESRs in Scheme:** ${scheme_information.total_esr || 0
+                      }\n`;
+                    specificResponse += `🔬 **Water Quality Monitoring Status:** ${scheme_information.chlorine_analyzers_connected > 0
+                      ? "Active"
+                      : "No active chlorine analyzers"
+                      }\n`;
                     if (scheme_information.chlorine_analyzers_connected > 0) {
                       specificResponse += `🔄 **Coverage:** ${(
                         (scheme_information.chlorine_analyzers_connected /
@@ -15293,17 +15167,14 @@ const CustomChatbot = ({
                     }
                   } else if (isOnlyPressure) {
                     specificResponse += `Pressure Transmitters Information:\n\n`;
-                    specificResponse += `📏 **Pressure Transmitters Connected:** ${
-                      scheme_information.pressure_transmitters_connected || 0
-                    }\n`;
-                    specificResponse += `📊 **Total ESRs in Scheme:** ${
-                      scheme_information.total_esr || 0
-                    }\n`;
-                    specificResponse += `🔧 **Pressure Monitoring Status:** ${
-                      scheme_information.pressure_transmitters_connected > 0
-                        ? "Active"
-                        : "No active pressure transmitters"
-                    }\n`;
+                    specificResponse += `📏 **Pressure Transmitters Connected:** ${scheme_information.pressure_transmitters_connected || 0
+                      }\n`;
+                    specificResponse += `📊 **Total ESRs in Scheme:** ${scheme_information.total_esr || 0
+                      }\n`;
+                    specificResponse += `🔧 **Pressure Monitoring Status:** ${scheme_information.pressure_transmitters_connected > 0
+                      ? "Active"
+                      : "No active pressure transmitters"
+                      }\n`;
                     if (
                       scheme_information.pressure_transmitters_connected > 0
                     ) {
@@ -15317,17 +15188,14 @@ const CustomChatbot = ({
                     // Multiple infrastructure types requested
                     specificResponse += `Infrastructure Summary:\n\n`;
                     if (hasFlowMeters)
-                      specificResponse += `🔧 **Flow Meters:** ${
-                        scheme_information.flow_meters_connected || 0
-                      }\n`;
+                      specificResponse += `🔧 **Flow Meters:** ${scheme_information.flow_meters_connected || 0
+                        }\n`;
                     if (hasChlorineAnalyzers)
-                      specificResponse += `🧪 **Chlorine Analyzers:** ${
-                        scheme_information.chlorine_analyzers_connected || 0
-                      }\n`;
+                      specificResponse += `🧪 **Chlorine Analyzers:** ${scheme_information.chlorine_analyzers_connected || 0
+                        }\n`;
                     if (hasPressureTransmitters)
-                      specificResponse += `📏 **Pressure Transmitters:** ${
-                        scheme_information.pressure_transmitters_connected || 0
-                      }\n`;
+                      specificResponse += `📏 **Pressure Transmitters:** ${scheme_information.pressure_transmitters_connected || 0
+                        }\n`;
                   }
 
                   response = specificResponse;
@@ -15370,161 +15238,118 @@ const CustomChatbot = ({
                 summary += `• Division: ${scheme_information.division}\n`;
                 summary += `• Block: ${scheme_information.block}\n`;
                 summary += `• Agency: ${scheme_information.agency || "null"}\n`;
-                summary += `• Completion Status: ${
-                  completionStatus === "Fully Completed"
-                    ? "✅ Fully Completed"
-                    : "🔄 In Progress"
-                }\n`;
-                summary += `• Functional Status: ${
-                  scheme_information.scheme_functional_status || "Unknown"
-                }\n`;
-                summary += `• MJP Commissioned: ${
-                  scheme_information.mjp_commissioned || "Unknown"
-                }\n`;
-                summary += `• MJP Fully Completed: ${
-                  scheme_information.mjp_fully_completed || "Unknown"
-                }\n\n`;
+                summary += `• Completion Status: ${completionStatus === "Fully Completed"
+                  ? "✅ Fully Completed"
+                  : "🔄 In Progress"
+                  }\n`;
+                summary += `• Functional Status: ${scheme_information.scheme_functional_status || "Unknown"
+                  }\n`;
+                summary += `• MJP Commissioned: ${scheme_information.mjp_commissioned || "Unknown"
+                  }\n`;
+                summary += `• MJP Fully Completed: ${scheme_information.mjp_fully_completed || "Unknown"
+                  }\n\n`;
 
                 // Village metrics summary
                 summary += `🏘️ **Village Infrastructure:**\n`;
-                summary += `• Villages in Scheme: ${
-                  scheme_information.number_of_villages || 0
-                }\n`;
-                summary += `• Villages Integrated: ${
-                  scheme_information.villages_integrated || 0
-                }\n`;
-                summary += `• Functional Villages: ${
-                  scheme_information.functional_villages || 0
-                }\n`;
-                summary += `• Fully Completed Villages: ${
-                  scheme_information.fully_completed_villages || 0
-                }\n`;
-                summary += `• Partial Villages: ${
-                  scheme_information.partial_villages || 0
-                }\n`;
-                summary += `• Non-functional Villages: ${
-                  scheme_information.non_functional_villages || 0
-                }\n\n`;
+                summary += `• Villages in Scheme: ${scheme_information.number_of_villages || 0
+                  }\n`;
+                summary += `• Villages Integrated: ${scheme_information.villages_integrated || 0
+                  }\n`;
+                summary += `• Functional Villages: ${scheme_information.functional_villages || 0
+                  }\n`;
+                summary += `• Fully Completed Villages: ${scheme_information.fully_completed_villages || 0
+                  }\n`;
+                summary += `• Partial Villages: ${scheme_information.partial_villages || 0
+                  }\n`;
+                summary += `• Non-functional Villages: ${scheme_information.non_functional_villages || 0
+                  }\n\n`;
 
                 // ESR Infrastructure
                 summary += `🏗️ **ESR Infrastructure:**\n`;
-                summary += `• Total ESRs: ${
-                  scheme_information.total_esr || 0
-                }\n`;
-                summary += `• ESR Integrated: ${
-                  scheme_information.esr_integrated || 0
-                }\n`;
-                summary += `• Fully Completed ESR: ${
-                  scheme_information.fully_completed_esr || 0
-                }\n`;
-                summary += `• Balance ESR to Complete: ${
-                  scheme_information.balance_esr_to_complete || 0
-                }\n`;
-                summary += `• Flow Meters: ${
-                  scheme_information.flow_meters_connected || 0
-                }\n`;
-                summary += `• Chlorine Analyzers: ${
-                  scheme_information.chlorine_analyzers_connected || 0
-                }\n`;
-                summary += `• Pressure Transmitters: ${
-                  scheme_information.pressure_transmitters_connected || 0
-                }\n\n`;
+                summary += `• Total ESRs: ${scheme_information.total_esr || 0
+                  }\n`;
+                summary += `• ESR Integrated: ${scheme_information.esr_integrated || 0
+                  }\n`;
+                summary += `• Fully Completed ESR: ${scheme_information.fully_completed_esr || 0
+                  }\n`;
+                summary += `• Balance ESR to Complete: ${scheme_information.balance_esr_to_complete || 0
+                  }\n`;
+                summary += `• Flow Meters: ${scheme_information.flow_meters_connected || 0
+                  }\n`;
+                summary += `• Chlorine Analyzers: ${scheme_information.chlorine_analyzers_connected || 0
+                  }\n`;
+                summary += `• Pressure Transmitters: ${scheme_information.pressure_transmitters_connected || 0
+                  }\n\n`;
 
                 // Enhanced water supply analysis
                 summary += `💧 **Water Supply Analysis:**\n`;
-                summary += `• Villages with Data: ${
-                  village_water_supply_data.total_villages_with_data || 0
-                }\n`;
-                summary += `• Villages Receiving Water: **${
-                  village_water_supply_data.villages_receiving_water || 0
-                }**\n`;
-                summary += `• Villages with No Water: **${
-                  village_water_supply_data.villages_with_no_water || 0
-                }**\n`;
-                summary += `• Villages with Consistent Water: **${
-                  village_water_supply_data.villages_consistent_water_supply ||
+                summary += `• Villages with Data: ${village_water_supply_data.total_villages_with_data || 0
+                  }\n`;
+                summary += `• Villages Receiving Water: **${village_water_supply_data.villages_receiving_water || 0
+                  }**\n`;
+                summary += `• Villages with No Water: **${village_water_supply_data.villages_with_no_water || 0
+                  }**\n`;
+                summary += `• Villages with Consistent Water: **${village_water_supply_data.villages_consistent_water_supply ||
                   0
-                }**\n`;
-                summary += `• Villages with Consistent Zero Water: ${
-                  village_water_supply_data.villages_consistent_zero_water || 0
-                }\n`;
-                summary += `• Villages Above 55 LPCD: **${
-                  village_water_supply_data.villages_above_55_lpcd || 0
-                }**\n`;
-                summary += `• Villages Below 55 LPCD: **${
-                  village_water_supply_data.villages_below_55_lpcd || 0
-                }**\n`;
-                summary += `• Villages Consistently Above 55 LPCD: ${
-                  village_water_supply_data.villages_consistently_above_55_lpcd ||
+                  }**\n`;
+                summary += `• Villages with Consistent Zero Water: ${village_water_supply_data.villages_consistent_zero_water || 0
+                  }\n`;
+                summary += `• Villages Above 55 LPCD: **${village_water_supply_data.villages_above_55_lpcd || 0
+                  }**\n`;
+                summary += `• Villages Below 55 LPCD: **${village_water_supply_data.villages_below_55_lpcd || 0
+                  }**\n`;
+                summary += `• Villages Consistently Above 55 LPCD: ${village_water_supply_data.villages_consistently_above_55_lpcd ||
                   0
-                }\n`;
-                summary += `• Villages Consistently Below 55 LPCD: ${
-                  village_water_supply_data.villages_consistently_below_55_lpcd ||
+                  }\n`;
+                summary += `• Villages Consistently Below 55 LPCD: ${village_water_supply_data.villages_consistently_below_55_lpcd ||
                   0
-                }\n`;
-                summary += `• Total Population Covered: **${
-                  village_water_supply_data.total_population_covered?.toLocaleString() ||
+                  }\n`;
+                summary += `• Total Population Covered: **${village_water_supply_data.total_population_covered?.toLocaleString() ||
                   0
-                }**\n`;
-                summary += `• Average LPCD: **${
-                  village_water_supply_data.avg_lpcd_day7?.toFixed(2) || 0
-                }**\n\n`;
+                  }**\n`;
+                summary += `• Average LPCD: **${village_water_supply_data.avg_lpcd_day7?.toFixed(2) || 0
+                  }**\n\n`;
 
                 // Enhanced sensor data analysis
                 summary += `🔬 **Sensor Performance Analysis:**\n`;
                 summary += `**Chlorine Levels (Optimal: 0.2-0.5 mg/L):**\n`;
-                summary += `• ESR with Optimal Chlorine: **${
-                  sensor_data.chlorine_sensors.optimal_range_0_2_to_0_5 || 0
-                }**\n`;
-                summary += `• ESR Below Optimal: ${
-                  sensor_data.chlorine_sensors.below_range_less_than_0_2 || 0
-                }\n`;
-                summary += `• ESR Above Optimal: ${
-                  sensor_data.chlorine_sensors.above_range_greater_than_0_5 || 0
-                }\n`;
-                summary += `• ESR with Zero Readings: ${
-                  sensor_data.chlorine_sensors.zero_readings || 0
-                }\n`;
-                summary += `• ESR Consistently Optimal: ${
-                  sensor_data.chlorine_sensors.consistent_optimal_range || 0
-                }\n`;
-                summary += `• Average Chlorine Level: ${
-                  sensor_data.chlorine_sensors.avg_chlorine_day7?.toFixed(2) ||
+                summary += `• ESR with Optimal Chlorine: **${sensor_data.chlorine_sensors.optimal_range_0_2_to_0_5 || 0
+                  }**\n`;
+                summary += `• ESR Below Optimal: ${sensor_data.chlorine_sensors.below_range_less_than_0_2 || 0
+                  }\n`;
+                summary += `• ESR Above Optimal: ${sensor_data.chlorine_sensors.above_range_greater_than_0_5 || 0
+                  }\n`;
+                summary += `• ESR with Zero Readings: ${sensor_data.chlorine_sensors.zero_readings || 0
+                  }\n`;
+                summary += `• ESR Consistently Optimal: ${sensor_data.chlorine_sensors.consistent_optimal_range || 0
+                  }\n`;
+                summary += `• Average Chlorine Level: ${sensor_data.chlorine_sensors.avg_chlorine_day7?.toFixed(2) ||
                   0
-                } mg/L\n\n`;
+                  } mg/L\n\n`;
 
                 summary += `**Pressure Levels (Optimal: 0.2-0.7 bar):**\n`;
-                summary += `• ESR with Optimal Pressure: **${
-                  sensor_data.pressure_sensors.optimal_range_0_2_to_0_7 || 0
-                }**\n`;
-                summary += `• ESR Below Optimal: ${
-                  sensor_data.pressure_sensors.below_range_less_than_0_2 || 0
-                }\n`;
-                summary += `• ESR Above Optimal: ${
-                  sensor_data.pressure_sensors.above_range_greater_than_0_7 || 0
-                }\n`;
-                summary += `• ESR with Zero Readings: ${
-                  sensor_data.pressure_sensors.zero_readings || 0
-                }\n`;
-                summary += `• ESR Consistently Optimal: ${
-                  sensor_data.pressure_sensors.consistent_optimal_range || 0
-                }\n`;
-                summary += `• Average Pressure Level: ${
-                  sensor_data.pressure_sensors.avg_pressure_day7?.toFixed(2) ||
+                summary += `• ESR with Optimal Pressure: **${sensor_data.pressure_sensors.optimal_range_0_2_to_0_7 || 0
+                  }**\n`;
+                summary += `• ESR Below Optimal: ${sensor_data.pressure_sensors.below_range_less_than_0_2 || 0
+                  }\n`;
+                summary += `• ESR Above Optimal: ${sensor_data.pressure_sensors.above_range_greater_than_0_7 || 0
+                  }\n`;
+                summary += `• ESR with Zero Readings: ${sensor_data.pressure_sensors.zero_readings || 0
+                  }\n`;
+                summary += `• ESR Consistently Optimal: ${sensor_data.pressure_sensors.consistent_optimal_range || 0
+                  }\n`;
+                summary += `• Average Pressure Level: ${sensor_data.pressure_sensors.avg_pressure_day7?.toFixed(2) ||
                   0
-                } bar\n\n`;
+                  } bar\n\n`;
 
                 // Village completion data
                 summary += `📈 **Completion Summary:**\n`;
-                summary += `• Total Villages in System: ${
-                  village_completion_data.total_villages_in_system || 0
-                }\n`;
-                summary += `• Fully Completed Villages: ${
-                  village_completion_data.fully_completed_villages_count || 0
-                }\n`;
-                summary += `• Partial Villages: ${
-                  village_completion_data.partial_villages_count || 0
-                }\n\n`;
+                summary += `• Total Villages in System: ${village_completion_data.total_villages_in_system || 0
+                  }\n`;
+                summary += `• Fully Completed Villages: ${village_completion_data.fully_completed_villages_count || 0
+                  }\n`;
+                summary += `• Partial Villages: ${village_completion_data.partial_villages_count || 0
+                  }\n\n`;
 
                 response = summary;
 
@@ -15730,46 +15555,36 @@ const CustomChatbot = ({
 
             if (hasPressureTransmitters) {
               components.push(
-                `**${
-                  queryResult.pressure_transmitter_integrated || 0
+                `**${queryResult.pressure_transmitter_integrated || 0
                 }** pressure transmitters`,
               );
             }
 
             if (hasESR) {
               components.push(
-                `**${queryResult.total_esr_integrated || 0}** ESRs (with **${
-                  queryResult.fully_completed_esr || 0
+                `**${queryResult.total_esr_integrated || 0}** ESRs (with **${queryResult.fully_completed_esr || 0
                 }** fully completed)`,
               );
             }
 
             if (hasVillages) {
               components.push(
-                `**${
-                  queryResult.total_villages_integrated || 0
-                }** villages (with **${
-                  queryResult.fully_completed_villages || 0
+                `**${queryResult.total_villages_integrated || 0
+                }** villages (with **${queryResult.fully_completed_villages || 0
                 }** fully completed)`,
               );
             }
 
             // If no specific components were asked for, give a comprehensive answer
             if (components.length === 0) {
-              response = `${
-                locationDescription.charAt(0).toUpperCase() +
+              response = `${locationDescription.charAt(0).toUpperCase() +
                 locationDescription.slice(1)
-              }, there are:\n• **${
-                queryResult.flow_meter_integrated || 0
-              }** flow meters\n• **${
-                queryResult.rca_integrated || 0
-              }** chlorine analyzers\n• **${
-                queryResult.pressure_transmitter_integrated || 0
-              }** pressure transmitters\n• **${
-                queryResult.total_esr_integrated || 0
-              }** ESRs\n• **${
-                queryResult.total_villages_integrated || 0
-              }** villages`;
+                }, there are:\n• **${queryResult.flow_meter_integrated || 0
+                }** flow meters\n• **${queryResult.rca_integrated || 0
+                }** chlorine analyzers\n• **${queryResult.pressure_transmitter_integrated || 0
+                }** pressure transmitters\n• **${queryResult.total_esr_integrated || 0
+                }** ESRs\n• **${queryResult.total_villages_integrated || 0
+                }** villages`;
             } else if (components.length === 1) {
               response = `There are ${components[0]} ${locationDescription}.`;
             } else {
@@ -15980,21 +15795,14 @@ const CustomChatbot = ({
             const summary = await fetch("/api/regions/summary").then((res) =>
               res.json(),
             );
-            response = `Maharashtra Water Systems Summary:\n• Total Schemes: **${
-              summary.total_schemes_integrated || 0
-            }**\n• Fully Completed: **${
-              summary.fully_completed_schemes || 0
-            }**\n• Total Villages Integrated: **${
-              summary.total_villages_integrated || 0
-            }**\n• ESRs Integrated: **${
-              summary.total_esr_integrated || 0
-            }**\n• Flow Meters: **${
-              summary.flow_meter_integrated || 0
-            }**\n• Chlorine Analyzers: **${
-              summary.rca_integrated || 0
-            }**\n• Pressure Transmitters: **${
-              summary.pressure_transmitter_integrated || 0
-            }**`;
+            response = `Maharashtra Water Systems Summary:\n• Total Schemes: **${summary.total_schemes_integrated || 0
+              }**\n• Fully Completed: **${summary.fully_completed_schemes || 0
+              }**\n• Total Villages Integrated: **${summary.total_villages_integrated || 0
+              }**\n• ESRs Integrated: **${summary.total_esr_integrated || 0
+              }**\n• Flow Meters: **${summary.flow_meter_integrated || 0
+              }**\n• Chlorine Analyzers: **${summary.rca_integrated || 0
+              }**\n• Pressure Transmitters: **${summary.pressure_transmitter_integrated || 0
+              }**`;
           } catch (error) {
             response =
               "Sorry, I couldn't fetch the summary information at the moment.";
@@ -16172,16 +15980,9 @@ const CustomChatbot = ({
             "No keyword handler matched, trying natural language SQL...",
           );
           try {
-            const sqlResponse = await fetch("/api/ai/text-to-sql", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({ query: text }),
-            });
+            const sqlData = await generateSQLFromText(text);
 
-            if (sqlResponse.ok) {
-              const sqlData = await sqlResponse.json();
+            if (sqlData.success) {
 
               if (
                 sqlData.success &&
@@ -16356,16 +16157,14 @@ const CustomChatbot = ({
           {chatMessages.map((msg: ChatMessage, i) => (
             <div
               key={i}
-              className={`flex ${
-                msg.type === "user" ? "justify-end" : "justify-start"
-              } animate-in fade-in duration-300`}
+              className={`flex ${msg.type === "user" ? "justify-end" : "justify-start"
+                } animate-in fade-in duration-300`}
             >
               <div
-                className={`p-4 rounded-2xl max-w-[80%] shadow-md ${
-                  msg.type === "user"
-                    ? "bg-gradient-to-br from-blue-600 to-purple-600 text-white rounded-tr-md"
-                    : "bg-white border border-purple-100 rounded-tl-md shadow-lg text-gray-800"
-                }`}
+                className={`p-4 rounded-2xl max-w-[80%] shadow-md ${msg.type === "user"
+                  ? "bg-gradient-to-br from-blue-600 to-purple-600 text-white rounded-tr-md"
+                  : "bg-white border border-purple-100 rounded-tl-md shadow-lg text-gray-800"
+                  }`}
               >
                 {/* Add text-to-speech button for bot messages */}
                 {msg.type === "bot" && (
@@ -16512,17 +16311,15 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (v: any, i: number) =>
-                                      `${i + 1}. ${v.village_name} - ${
-                                        v.water_value_day7
+                                      `${i + 1}. ${v.village_name} - ${v.water_value_day7
                                       } LL`,
                                   )
                                   .join("\n");
                                 // Use streaming for data list
                                 await addStreamedBotMessage(
                                   {
-                                    text: `💧 **Villages with Water (${
-                                      data.length
-                                    }):**\n${list || "No data available"}`,
+                                    text: `💧 **Villages with Water (${data.length
+                                      }):**\n${list || "No data available"}`,
                                   },
                                   30, // Fast streaming for lists
                                 );
@@ -16563,9 +16360,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `🚫 **Villages with No Water (${
-                                      data.length
-                                    }):**\n${list || "No data available"}`,
+                                    text: `🚫 **Villages with No Water (${data.length
+                                      }):**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -16598,8 +16394,7 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (v: any, i: number) =>
-                                      `${i + 1}. ${
-                                        v.village_name
+                                      `${i + 1}. ${v.village_name
                                       } - Consistent 7 days`,
                                   )
                                   .join("\n");
@@ -16607,9 +16402,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `✅ **Villages Consistent Water (${
-                                      data.length
-                                    }):**\n${list || "No data available"}`,
+                                    text: `✅ **Villages Consistent Water (${data.length
+                                      }):**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -16642,8 +16436,7 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (v: any, i: number) =>
-                                      `${i + 1}. ${
-                                        v.village_name
+                                      `${i + 1}. ${v.village_name
                                       } - Zero for 7 days`,
                                   )
                                   .join("\n");
@@ -16651,9 +16444,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `⚫ **Villages Consistent Zero Water (${
-                                      data.length
-                                    }):**\n${list || "No data available"}`,
+                                    text: `⚫ **Villages Consistent Zero Water (${data.length
+                                      }):**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -16686,8 +16478,7 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (v: any, i: number) =>
-                                      `${i + 1}. ${v.village_name} - ${
-                                        v.lpcd_value_day7
+                                      `${i + 1}. ${v.village_name} - ${v.lpcd_value_day7
                                       } LPCD`,
                                   )
                                   .join("\n");
@@ -16695,9 +16486,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `📈 **Villages Above 55 LPCD (${
-                                      data.length
-                                    }):**\n${list || "No data available"}`,
+                                    text: `📈 **Villages Above 55 LPCD (${data.length
+                                      }):**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -16730,8 +16520,7 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (v: any, i: number) =>
-                                      `${i + 1}. ${v.village_name} - ${
-                                        v.lpcd_value_day7
+                                      `${i + 1}. ${v.village_name} - ${v.lpcd_value_day7
                                       } LPCD`,
                                   )
                                   .join("\n");
@@ -16739,9 +16528,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `📉 **Villages Below 55 LPCD (${
-                                      data.length
-                                    }):**\n${list || "No data available"}`,
+                                    text: `📉 **Villages Below 55 LPCD (${data.length
+                                      }):**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -16774,8 +16562,7 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (v: any, i: number) =>
-                                      `${i + 1}. ${
-                                        v.village_name
+                                      `${i + 1}. ${v.village_name
                                       } - Consistent 7 days`,
                                   )
                                   .join("\n");
@@ -16783,9 +16570,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `🟢 **Villages Consistently Above 55 LPCD (${
-                                      data.length
-                                    }):**\n${list || "No data available"}`,
+                                    text: `🟢 **Villages Consistently Above 55 LPCD (${data.length
+                                      }):**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -16818,8 +16604,7 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (v: any, i: number) =>
-                                      `${i + 1}. ${
-                                        v.village_name
+                                      `${i + 1}. ${v.village_name
                                       } - Consistent 7 days`,
                                   )
                                   .join("\n");
@@ -16827,9 +16612,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `🔴 **Villages Consistently Below 55 LPCD (${
-                                      data.length
-                                    }):**\n${list || "No data available"}`,
+                                    text: `🔴 **Villages Consistently Below 55 LPCD (${data.length
+                                      }):**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -16870,8 +16654,7 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (e: any, i: number) =>
-                                      `${i + 1}. ${e.esr_name} - ${
-                                        e.chlorine_value_7
+                                      `${i + 1}. ${e.esr_name} - ${e.chlorine_value_7
                                       } mg/L`,
                                   )
                                   .join("\n");
@@ -16879,9 +16662,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `✅ **ESR Optimal Chlorine (0.2-0.5 mg/L) - ${
-                                      data.length
-                                    }:**\n${list || "No data available"}`,
+                                    text: `✅ **ESR Optimal Chlorine (0.2-0.5 mg/L) - ${data.length
+                                      }:**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -16914,8 +16696,7 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (e: any, i: number) =>
-                                      `${i + 1}. ${e.esr_name} - ${
-                                        e.chlorine_value_7
+                                      `${i + 1}. ${e.esr_name} - ${e.chlorine_value_7
                                       } mg/L`,
                                   )
                                   .join("\n");
@@ -16923,9 +16704,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `📉 **ESR Below Optimal Chlorine (<0.2 mg/L) - ${
-                                      data.length
-                                    }:**\n${list || "No data available"}`,
+                                    text: `📉 **ESR Below Optimal Chlorine (<0.2 mg/L) - ${data.length
+                                      }:**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -16958,8 +16738,7 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (e: any, i: number) =>
-                                      `${i + 1}. ${e.esr_name} - ${
-                                        e.chlorine_value_7
+                                      `${i + 1}. ${e.esr_name} - ${e.chlorine_value_7
                                       } mg/L`,
                                   )
                                   .join("\n");
@@ -16967,9 +16746,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `📈 **ESR Above Optimal Chlorine (>0.5 mg/L) - ${
-                                      data.length
-                                    }:**\n${list || "No data available"}`,
+                                    text: `📈 **ESR Above Optimal Chlorine (>0.5 mg/L) - ${data.length
+                                      }:**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -17002,8 +16780,7 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (e: any, i: number) =>
-                                      `${i + 1}. ${e.esr_name} - ${
-                                        e.pressure_value_7
+                                      `${i + 1}. ${e.esr_name} - ${e.pressure_value_7
                                       } bar`,
                                   )
                                   .join("\n");
@@ -17011,9 +16788,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `✅ **ESR Optimal Pressure (0.2-0.7 bar) - ${
-                                      data.length
-                                    }:**\n${list || "No data available"}`,
+                                    text: `✅ **ESR Optimal Pressure (0.2-0.7 bar) - ${data.length
+                                      }:**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -17046,8 +16822,7 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (e: any, i: number) =>
-                                      `${i + 1}. ${e.esr_name} - ${
-                                        e.pressure_value_7
+                                      `${i + 1}. ${e.esr_name} - ${e.pressure_value_7
                                       } bar`,
                                   )
                                   .join("\n");
@@ -17055,9 +16830,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `📉 **ESR Below Optimal Pressure (<0.2 bar) - ${
-                                      data.length
-                                    }:**\n${list || "No data available"}`,
+                                    text: `📉 **ESR Below Optimal Pressure (<0.2 bar) - ${data.length
+                                      }:**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -17090,8 +16864,7 @@ const CustomChatbot = ({
                                 const list = data
                                   .map(
                                     (e: any, i: number) =>
-                                      `${i + 1}. ${e.esr_name} - ${
-                                        e.pressure_value_7
+                                      `${i + 1}. ${e.esr_name} - ${e.pressure_value_7
                                       } bar`,
                                   )
                                   .join("\n");
@@ -17099,9 +16872,8 @@ const CustomChatbot = ({
                                   ...prev,
                                   {
                                     type: "bot",
-                                    text: `📈 **ESR Above Optimal Pressure (>0.7 bar) - ${
-                                      data.length
-                                    }:**\n${list || "No data available"}`,
+                                    text: `📈 **ESR Above Optimal Pressure (>0.7 bar) - ${data.length
+                                      }:**\n${list || "No data available"}`,
                                   },
                                 ]);
                               } catch (error) {
@@ -17870,7 +17642,7 @@ const CustomChatbot = ({
                               >
                                 {
                                   priorityIcons[
-                                    priority as keyof typeof priorityIcons
+                                  priority as keyof typeof priorityIcons
                                   ]
                                 }{" "}
                                 {priority}
@@ -18089,14 +17861,13 @@ const CustomChatbot = ({
                           <div>
                             <span className="font-semibold">Priority:</span>{" "}
                             <span
-                              className={`px-2 py-1 rounded text-xs font-semibold ${
-                                msg.helpdeskCollectedData.priority === "High"
-                                  ? "bg-red-100 text-red-800"
-                                  : msg.helpdeskCollectedData.priority ===
-                                      "Medium"
-                                    ? "bg-yellow-100 text-yellow-800"
-                                    : "bg-blue-100 text-blue-800"
-                              }`}
+                              className={`px-2 py-1 rounded text-xs font-semibold ${msg.helpdeskCollectedData.priority === "High"
+                                ? "bg-red-100 text-red-800"
+                                : msg.helpdeskCollectedData.priority ===
+                                  "Medium"
+                                  ? "bg-yellow-100 text-yellow-800"
+                                  : "bg-blue-100 text-blue-800"
+                                }`}
                             >
                               {msg.helpdeskCollectedData.priority}
                             </span>
@@ -18234,7 +18005,7 @@ const CustomChatbot = ({
                             if (msg.chlorineSensorExportData.region !== "all") {
                               params.append("region", msg.chlorineSensorExportData.region);
                             }
-                            
+
                             // Use fetch with credentials for proper authentication
                             const response = await fetch(
                               `/api/chlorine/day-wise-sensors-export/${msg.chlorineSensorExportData.metric}/${msg.chlorineSensorExportData.days}?${params.toString()}`,
@@ -18245,7 +18016,7 @@ const CustomChatbot = ({
                                 },
                               }
                             );
-                            
+
                             if (response.ok) {
                               const blob = await response.blob();
                               const url = window.URL.createObjectURL(blob);
@@ -18258,7 +18029,7 @@ const CustomChatbot = ({
                               link.click();
                               document.body.removeChild(link);
                               window.URL.revokeObjectURL(url);
-                              
+
                               await addStreamedBotMessage(
                                 {
                                   text: `✅ Successfully downloaded Excel file with ${msg.chlorineSensorExportData.count} sensor records!`,
@@ -18266,12 +18037,12 @@ const CustomChatbot = ({
                                 30,
                               );
                             } else {
-                              const errorText = response.status === 401 
+                              const errorText = response.status === 401
                                 ? "Authentication required. Please ensure you're logged in."
                                 : response.status === 403
-                                ? "You don't have permission to download this file."
-                                : "Failed to download Excel file. Please try again.";
-                              
+                                  ? "You don't have permission to download this file."
+                                  : "Failed to download Excel file. Please try again.";
+
                               await addStreamedBotMessage(
                                 {
                                   text: `❌ ${errorText}`,
@@ -18463,8 +18234,8 @@ const CustomChatbot = ({
                           data-testid={`village-option-${idx}`}
                           onClick={() => {
                             const chartType = msg.chartType || "lpcdChart";
-                            const chartLabel = chartType === "lpcdChart" ? "LPCD" : 
-                                              chartType === "waterConsumptionChart" ? "water consumption" : chartType;
+                            const chartLabel = chartType === "lpcdChart" ? "LPCD" :
+                              chartType === "waterConsumptionChart" ? "water consumption" : chartType;
                             handleSendMessage(`${chartLabel} graph of ${village.village_name} in scheme ${village.scheme_id}`, false);
                           }}
                           className="px-3 py-2 text-sm bg-white dark:bg-gray-700 border border-blue-300 dark:border-blue-600 

@@ -1112,11 +1112,40 @@ export async function initializeTables(db: any) {
         "flow_meter_0h_72h" VARCHAR(20),
         "flow_meter_72h" VARCHAR(20),
         "last_seen" TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        "chlorine_last_seen" TIMESTAMP WITH TIME ZONE,
+        "pressure_last_seen" TIMESTAMP WITH TIME ZONE,
         "uploaded_at" TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         "updated_at" TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        "dashboard_url" TEXT,
         UNIQUE("scheme_id", "village_name", "esr_name")
       );
     `);
+
+    // Check if dashboard_url column exists in communication_status, add if missing
+    try {
+      const result = await db.execute(`
+        SELECT column_name 
+        FROM information_schema.columns 
+        WHERE table_name = 'communication_status' AND column_name = 'dashboard_url';
+      `);
+
+      if (result.rows.length === 0) {
+        console.log(
+          "Adding missing dashboard_url column to communication_status table...",
+        );
+        await db.execute(
+          `ALTER TABLE "communication_status" ADD COLUMN "dashboard_url" TEXT;`,
+        );
+        console.log(
+          "Successfully added dashboard_url column to communication_status table",
+        );
+      }
+    } catch (error) {
+      console.error(
+        "Error checking for dashboard_url column in communication_status:",
+        error,
+      );
+    }
 
     // Create index on communication_status for efficient queries
     await db.execute(`
